@@ -58,7 +58,7 @@ const ASSERTIONS: ReadonlyArray<readonly [string, string, string?]> = [
   ],
   ["apps/desktop/package.json", '"productName": "Not3 Code (Beta)"'],
   ["README.md", "unofficial community fork"],
-  ["packages/shared/src/cliRelease.ts", 'const CLI_RELEASE_REPOSITORY = "HernandoR/t3code";'],
+  ["packages/shared/src/cliRelease.ts", 'const CLI_RELEASE_REPOSITORY = "HernandoR/not3code";'],
   ["apps/desktop/src/electron/ElectronProtocol.ts", 'DESKTOP_PRODUCTION_SCHEME = "not3code";'],
   ["apps/server/src/httpCors.ts", '"not3code://app"'],
   // Runtime ids must match the installer's (scripts/lib/fork/brand.ts appId / linuxDesktopName).

@@ -14,7 +14,7 @@ export const FORK_BRAND = {
   appId: "io.github.hernandor.not3code",
   /** Linux WM_CLASS and desktop-entry name; upstream's is `com.t3tools.T3Code`. */
   linuxDesktopName: "io.github.hernandor.Not3Code",
-  repositoryUrl: "https://github.com/HernandoR/t3code",
+  repositoryUrl: "https://github.com/HernandoR/not3code",
 } as const;
 
 /** Case-sensitive, so the fork's own name ("Not3 Code", lowercase "t3") is never rewritten twice. */

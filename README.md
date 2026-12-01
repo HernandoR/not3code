@@ -49,7 +49,7 @@ can merge upstream releases without a fight. [fork/README.md](./fork/README.md) 
 ## Get it
 
 Desktop builds for macOS (Apple Silicon only), Windows and Linux (arm64 and x64) are on this fork's
-[Releases](https://github.com/HernandoR/t3code/releases) page. They are unsigned, so macOS and
+[Releases](https://github.com/HernandoR/not3code/releases) page. They are unsigned, so macOS and
 Windows will warn on first launch. The official installers, package manager entries and app store
 apps all install the real T3 Code, not this fork.
 
