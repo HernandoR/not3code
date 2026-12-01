@@ -4,6 +4,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { CLOUD_PUBLIC_ENV_KEYS } from "./fork/offline.ts";
 import { loadRepoEnv } from "./public-config.ts";
 
 const temporaryDirectories: string[] = [];
@@ -14,42 +15,22 @@ afterEach(() => {
   }
 });
 
+// FORK(no-relay): upstream checked that these keys pass through; the fork drops all of them.
 describe("loadRepoEnv", () => {
-  it("applies process, root local, and root precedence in that order", () => {
+  it("drops every hosted relay, Clerk and collector key from env files and the shell", () => {
     const repoRoot = makeTemporaryDirectory();
-    NodeFS.writeFileSync(
-      NodePath.join(repoRoot, ".env"),
-      "T3CODE_CLERK_PUBLISHABLE_KEY=pk_root\nT3CODE_CLERK_JWT_TEMPLATE=template_root\nT3CODE_CLERK_CLI_OAUTH_CLIENT_ID=oauth_root\nT3CODE_RELAY_URL=https://root.example.test\n",
-    );
+    const assignments = CLOUD_PUBLIC_ENV_KEYS.map((key) => `${key}=from-file`).join("\n");
+    NodeFS.writeFileSync(NodePath.join(repoRoot, ".env"), `${assignments}\nKEPT_ROOT=root\n`);
     NodeFS.writeFileSync(
       NodePath.join(repoRoot, ".env.local"),
-      "T3CODE_CLERK_PUBLISHABLE_KEY=pk_local\nT3CODE_CLERK_JWT_TEMPLATE=template_local\nT3CODE_CLERK_CLI_OAUTH_CLIENT_ID=oauth_local\nT3CODE_RELAY_URL=https://local.example.test\n",
+      `${assignments}\nKEPT_LOCAL=local\n`,
     );
+    const baseEnv = Object.fromEntries(CLOUD_PUBLIC_ENV_KEYS.map((key) => [key, "from-shell"]));
 
-    expect(loadRepoEnv({ baseEnv: {}, repoRoot }).T3CODE_RELAY_URL).toBe(
-      "https://local.example.test",
-    );
-    expect(
-      loadRepoEnv({
-        baseEnv: {
-          T3CODE_CLERK_PUBLISHABLE_KEY: "pk_ci",
-          T3CODE_CLERK_JWT_TEMPLATE: "template_ci",
-          T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: "oauth_ci",
-          T3CODE_RELAY_URL: "https://ci.example.test",
-        },
-        repoRoot,
-      }),
-    ).toMatchObject({
-      T3CODE_CLERK_PUBLISHABLE_KEY: "pk_ci",
-      T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: "oauth_ci",
-      VITE_CLERK_PUBLISHABLE_KEY: "pk_ci",
-      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_ci",
-      T3CODE_CLERK_JWT_TEMPLATE: "template_ci",
-      VITE_CLERK_JWT_TEMPLATE: "template_ci",
-      EXPO_PUBLIC_CLERK_JWT_TEMPLATE: "template_ci",
-      T3CODE_RELAY_URL: "https://ci.example.test",
-      VITE_T3CODE_RELAY_URL: "https://ci.example.test",
-    });
+    const env = loadRepoEnv({ baseEnv: { ...baseEnv, KEPT_SHELL: "shell" }, repoRoot });
+
+    for (const key of CLOUD_PUBLIC_ENV_KEYS) expect(env[key]).toBeUndefined();
+    expect(env).toMatchObject({ KEPT_ROOT: "root", KEPT_LOCAL: "local", KEPT_SHELL: "shell" });
   });
 });
 

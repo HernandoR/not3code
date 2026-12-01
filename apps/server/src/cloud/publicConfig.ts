@@ -20,6 +20,12 @@ declare const __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_URL__: string | undefined;
 declare const __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_DATASET__: string | undefined;
 declare const __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_TOKEN__: string | undefined;
 
+// FORK(no-relay): this fork removed the hosted relay (T3 Connect). See fork/README.md.
+const forkRelayRemoved = <A>(): Config.Config<A> =>
+  Config.fail(
+    new ConfigProvider.SourceError({ message: "T3 Connect is not available in this fork." }),
+  );
+
 const CLOUD_CLI_OAUTH_LOOPBACK_PORT = 34338;
 const CLOUD_CLI_OAUTH_SCOPES = CONNECT_OAUTH_SCOPES;
 
@@ -108,7 +114,8 @@ export function makeRelayUrlConfig(fallback = buildTimeRelayUrl) {
   );
 }
 
-export const relayUrlConfig = makeRelayUrlConfig();
+// FORK(no-relay): there is no relay to connect to, whatever T3CODE_RELAY_URL says.
+export const relayUrlConfig = forkRelayRemoved<string>();
 
 export const hostedAppUrlConfig = makePublicValueConfig(
   "T3CODE_HOSTED_APP_URL",
@@ -216,10 +223,8 @@ export function makeCloudCliOAuthConfig({
   );
 }
 
-export const cloudCliOAuthConfig = makeCloudCliOAuthConfig();
+// FORK(no-relay): no Connect sign-in, so no Clerk OAuth endpoints.
+export const cloudCliOAuthConfig = forkRelayRemoved<CloudCliOAuthConfig>();
 
-export const hasCloudPublicConfig = Boolean(
-  (normalizeSecureRelayUrl(process.env.T3CODE_RELAY_URL ?? "") ?? buildTimeRelayUrl) &&
-  (process.env.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() || buildTimeClerkPublishableKey) &&
-  (process.env.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID?.trim() || buildTimeClerkCliOAuthClientId),
-);
+// FORK(no-relay): Connect commands and UI stay off.
+export const hasCloudPublicConfig: boolean = false;
