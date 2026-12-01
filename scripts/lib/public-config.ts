@@ -4,6 +4,9 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
+// FORK(no-relay): the fork never builds against upstream's relay, Clerk or trace collectors.
+import { stripCloudPublicEnv } from "./fork/offline.ts";
+
 export interface T3CodePublicConfig {
   readonly clerkPublishableKey: string | undefined;
   readonly clerkJwtTemplate: string | undefined;
@@ -28,14 +31,16 @@ export function loadRepoEnv({
   readonly baseEnv?: Environment;
   readonly repoRoot?: string;
 } = {}): Record<string, string | undefined> {
-  const rootEnv = readEnvFile(NodePath.join(repoRoot, ".env"));
-  const localEnv = readEnvFile(NodePath.join(repoRoot, ".env.local"));
-  const config = resolvePublicConfig(baseEnv, localEnv, rootEnv);
+  // FORK(no-relay): drop every hosted-service key before anything below can forward it.
+  const rootEnv = stripCloudPublicEnv(readEnvFile(NodePath.join(repoRoot, ".env")));
+  const localEnv = stripCloudPublicEnv(readEnvFile(NodePath.join(repoRoot, ".env.local")));
+  const hostEnv = stripCloudPublicEnv({ ...baseEnv });
+  const config = resolvePublicConfig(hostEnv, localEnv, rootEnv);
 
   return {
     ...rootEnv,
     ...localEnv,
-    ...baseEnv,
+    ...hostEnv,
     ...(config.clerkPublishableKey
       ? {
           T3CODE_CLERK_PUBLISHABLE_KEY: config.clerkPublishableKey,

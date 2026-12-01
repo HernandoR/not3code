@@ -1,0 +1,11 @@
+# Upstream paths the fork deletes. fork/sync-upstream.sh keeps them deleted when an upstream merge
+# modifies them (a modify/delete conflict), and fork/check.ts fails if any comes back.
+
+# The hosted relay (T3 Connect) service and its deploys. Its docs stay (they are upstream's and
+# deleting them would ripple link fixes into many files); README.md says Connect is gone.
+infra/relay
+.github/workflows/deploy-relay.yml
+.github/workflows/relay-preview.yml
+.github/workflows/relay-preview-cleanup.yml
+.github/scripts/relay-state-output.test.cjs
+patches/@alchemy.run__test@2.0.0-beta.85.patch

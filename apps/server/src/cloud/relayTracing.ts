@@ -12,7 +12,8 @@ import * as Layer from "effect/Layer";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { resolveRelayClientTracingConfig } from "./publicConfig.ts";
 
-const relayClientTracingConfig = resolveRelayClientTracingConfig();
+// FORK(no-telemetry): relay connection traces never leave the machine, whatever the env says.
+const relayClientTracingConfig = null as ReturnType<typeof resolveRelayClientTracingConfig>;
 
 /**
  * `false` once the environment or a managed policy opted out. Until the desktop has read the
