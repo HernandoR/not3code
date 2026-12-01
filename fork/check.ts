@@ -40,6 +40,8 @@ const HOOKS: Readonly<Record<string, number>> = {
   "apps/web/src/i18n/locales.ts": 1,
   "apps/mobile/src/i18n/locales.ts": 1,
   "apps/desktop/src/i18n/messages.ts": 1,
+  // release on GitHub-hosted runners
+  "scripts/prepare-server-compile-cache.cjs": 1,
   // upstream tests updated for the fork's values
   "packages/shared/src/providerAuthReturnUrl.test.ts": 1,
   "apps/desktop/src/app/DesktopClerk.test.ts": 1,
