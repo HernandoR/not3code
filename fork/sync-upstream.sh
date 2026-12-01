@@ -6,6 +6,7 @@
 #   - paths in fork/removed-paths.txt that upstream modified -> stay deleted
 #   - README.md                                               -> ours (the fork's README)
 #   - pnpm-lock.yaml                                          -> theirs, then regenerated
+#   - icons and DMG art (assets/, apps/web/public/, dmg/)     -> theirs, then redrawn
 # Anything else that conflicts is a real FORK hook clash: fix it by hand, keep the FORK(...) comment,
 # then `git commit` and `node fork/check.ts`.
 set -euo pipefail
@@ -31,12 +32,22 @@ else
     pnpm install --lockfile-only --ignore-scripts
     git add pnpm-lock.yaml
   fi
+  while read -r path; do
+    git checkout --theirs -- "$path" && git add -- "$path"
+  done < <(git diff --name-only --diff-filter=U -- assets apps/web/public apps/desktop/resources/dmg)
   if git ls-files -u | grep -q .; then
     echo "Conflicts left for you (FORK hooks that upstream touched):" >&2
     git diff --name-only --diff-filter=U >&2
     exit 1
   fi
   git commit --no-edit
+fi
+
+# Upstream may have added or redrawn icons: draw the fork's over them again.
+node scripts/fork-export-icons.ts
+if [[ -n $(git status --porcelain -- assets apps/web/public apps/desktop/resources/dmg) ]]; then
+  git add -- assets apps/web/public apps/desktop/resources/dmg
+  git commit -m "chore(fork): redraw icons after upstream sync"
 fi
 
 # A clean merge can still lose a hook (upstream rewrote the hunk) or bring a removed path back.

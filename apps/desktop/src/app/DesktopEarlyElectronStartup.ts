@@ -31,7 +31,8 @@ export interface EarlyLinuxElectronOptions {
 }
 
 export const resolveLinuxDesktopEntryName = (isDevelopment: boolean): string =>
-  isDevelopment ? "com.t3tools.T3Code.Development.desktop" : "com.t3tools.T3Code.desktop";
+  // FORK(brand): matches StartupWMClass from scripts/lib/fork/brand.ts (linuxDesktopName).
+  isDevelopment ? "com.t3tools.T3Code.Development.desktop" : "io.github.hernandor.Not3Code.desktop";
 
 const trimNonEmpty = (value: string | undefined): string | null => {
   const trimmed = value?.trim();

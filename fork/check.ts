@@ -14,16 +14,38 @@ const HOOKS: Readonly<Record<string, number>> = {
   "apps/server/src/cloud/relayTracing.ts": 1,
   "apps/server/src/server.ts": 2,
   "apps/mobile/app.config.ts": 1,
-  "knip.jsonc": 1,
+  "knip.jsonc": 2,
+  "packages/shared/src/dpop.ts": 1,
+  "packages/shared/src/relayJwt.ts": 1,
   "pnpm-workspace.yaml": 1,
-  // brand
+  // brand: build plugin, installer, wordmark
   "apps/web/vite.config.ts": 2,
   "apps/web/tsconfig.json": 1,
   "apps/server/vite.config.ts": 2,
   "apps/desktop/vite.config.ts": 4,
-  "scripts/build-desktop-artifact.ts": 8,
+  "scripts/build-desktop-artifact.ts": 9,
   "apps/web/src/components/T3Wordmark.tsx": 1,
   "apps/mobile/src/components/T3Wordmark.tsx": 1,
+  // brand: update source, link scheme, Electron profile
+  "packages/shared/src/cliRelease.ts": 1,
+  "apps/desktop/src/electron/ElectronProtocol.ts": 1,
+  "apps/desktop/scripts/electron-launcher.mjs": 1,
+  "apps/server/src/httpCors.ts": 1,
+  "packages/shared/src/codexAuthHandoff.ts": 1,
+  "packages/shared/src/providerAuthReturnUrl.ts": 1,
+  "apps/desktop/src/app/DesktopUserData.ts": 1,
+  "apps/desktop/src/app/DesktopEarlyElectronStartup.ts": 1,
+  "apps/desktop/src/app/DesktopEnvironment.ts": 1,
+  // locales
+  "apps/web/src/i18n/locales.ts": 1,
+  "apps/mobile/src/i18n/locales.ts": 1,
+  "apps/desktop/src/i18n/messages.ts": 1,
+  // upstream tests updated for the fork's values
+  "packages/shared/src/providerAuthReturnUrl.test.ts": 1,
+  "apps/desktop/src/app/DesktopClerk.test.ts": 1,
+  "apps/desktop/src/app/DesktopUserData.test.ts": 1,
+  "scripts/build-desktop-artifact.test.ts": 3,
+  "apps/web/src/i18n/locales.test.ts": 1,
 };
 
 /** Facts a hook count alone cannot show. Each is [file, must-include, must-not-include?]. */
@@ -36,6 +58,14 @@ const ASSERTIONS: ReadonlyArray<readonly [string, string, string?]> = [
   ],
   ["apps/desktop/package.json", '"productName": "Not3 Code (Beta)"'],
   ["README.md", "unofficial community fork"],
+  ["packages/shared/src/cliRelease.ts", 'const CLI_RELEASE_REPOSITORY = "HernandoR/t3code";'],
+  ["apps/desktop/src/electron/ElectronProtocol.ts", 'DESKTOP_PRODUCTION_SCHEME = "not3code";'],
+  ["apps/server/src/httpCors.ts", '"not3code://app"'],
+  // Runtime ids must match the installer's (scripts/lib/fork/brand.ts appId / linuxDesktopName).
+  ["apps/desktop/src/app/DesktopEnvironment.ts", '"io.github.hernandor.not3code"'],
+  ["apps/desktop/src/app/DesktopEarlyElectronStartup.ts", '"io.github.hernandor.Not3Code.desktop"'],
+  // Icons and DMG art come from scripts/fork-export-icons.ts; rerun it when this fails.
+  ["apps/desktop/resources/dmg/dmg-background-latest.svg", "Not3 Code", "M33.4509"],
 ];
 
 /** Hosts that receive product data. Only these files may name them, and none of them is wired up. */
