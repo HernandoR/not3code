@@ -3,7 +3,11 @@ import { resolveLocale } from "@t3tools/client-runtime/locales";
 import gtConfig from "../../gt.config.json";
 
 export const DEFAULT_LOCALE = gtConfig.defaultLocale;
-export const SUPPORTED_LOCALES: ReadonlyArray<string> = [DEFAULT_LOCALE, ...gtConfig.locales];
+// FORK(locales): English and Simplified Chinese only.
+export const SUPPORTED_LOCALES: ReadonlyArray<string> = [
+  DEFAULT_LOCALE,
+  ...gtConfig.locales.filter((locale) => locale === "zh"),
+];
 
 export function resolveWebLocaleSelection(
   language: string,

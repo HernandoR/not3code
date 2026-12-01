@@ -230,7 +230,8 @@ const make = Effect.fn("desktop.environment.make")(function* (
     branding,
     displayName,
     appUserModelId: Option.getOrElse(config.appUserModelIdOverride, () =>
-      isDevelopment ? "com.t3tools.t3code.dev" : "com.t3tools.t3code",
+      // FORK(brand): Windows matches notifications to the installer's appId (scripts/lib/fork/brand.ts).
+      isDevelopment ? "com.t3tools.t3code.dev" : "io.github.hernandor.not3code",
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
     linuxApplicationsDir,

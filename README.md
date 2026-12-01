@@ -29,24 +29,31 @@ deletes a few things and renames the rest. Credit goes upstream; complaints come
 
 ## What is different
 
-|                                                                        | T3 Code                 | Not3 Code                                    |
-| ---------------------------------------------------------------------- | ----------------------- | -------------------------------------------- |
-| Name and in-app logo                                                   | T3 Code                 | Not3 Code, `≠3` mark                         |
-| App icons (desktop, favicon)                                           | T3 icons                | Still upstream's: not yet regenerated        |
-| T3 Connect relay (hosted tunnel, Clerk sign-in, push via relay)        | Yes                     | **Removed**                                  |
-| Product usage events to `ingest.t3.codes`                              | On by default (opt-out) | **Removed**: no events are sent              |
-| Agent feedback reports                                                 | Opt-in upload           | **Removed**: nothing is uploaded             |
-| Relay connection traces and mobile crash reports (Axiom, via relay)    | On by default (opt-out) | **Removed**                                  |
-| Your own OpenTelemetry endpoint (Settings → Maintenance → Diagnostics) | Yes                     | Yes, unchanged: it goes where _you_ point it |
-| Local network, Tailscale, SSH remote access                            | Yes                     | Yes, unchanged                               |
+|                                                                        | T3 Code                           | Not3 Code                                                  |
+| ---------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------- |
+| Name, logo, app icons                                                  | T3 Code                           | Not3 Code, `≠3` mark                                       |
+| Data folder                                                            | `~/.t3`                           | `~/.not3` (installs next to T3 Code without sharing state) |
+| Desktop link scheme, app id                                            | `t3code://`, `com.t3tools.t3code` | `not3code://`, `io.github.hernandor.not3code`              |
+| UI languages                                                           | 11                                | English and Simplified Chinese (简体中文)                  |
+| Updates                                                                | T3 Code releases                  | This fork's releases                                       |
+| T3 Connect relay (hosted tunnel, Clerk sign-in, push via relay)        | Yes                               | **Removed**                                                |
+| Product usage events to `ingest.t3.codes`                              | On by default (opt-out)           | **Removed**: no events are sent                            |
+| Agent feedback reports                                                 | Opt-in upload                     | **Removed**: nothing is uploaded                           |
+| Relay connection traces and mobile crash reports (Axiom, via relay)    | On by default (opt-out)           | **Removed**                                                |
+| Your own OpenTelemetry endpoint (Settings → Maintenance → Diagnostics) | Yes                               | Yes, unchanged: it goes where _you_ point it               |
+| Local network, Tailscale, SSH remote access                            | Yes                               | Yes, unchanged                                             |
 
 Everything else tracks upstream. The fork is kept as a thin layer on top of `pingdotgg/t3code` so it
 can merge upstream releases without a fight. [fork/README.md](./fork/README.md) explains how.
 
-## Run it
+## Get it
 
-Build from source (there are no Not3 Code release binaries, and the official installers, package
-manager entries and app store apps all install the real T3 Code, not this fork):
+Desktop builds for macOS, Windows and Linux (arm64 and x64) are on this fork's
+[Releases](https://github.com/HernandoR/t3code/releases) page. They are unsigned, so macOS and
+Windows will warn on first launch. The official installers, package manager entries and app store
+apps all install the real T3 Code, not this fork.
+
+To build from source:
 
 ```bash
 pnpm install
@@ -54,7 +61,8 @@ pnpm dev
 ```
 
 See the upstream [development runbook](./docs/operations/00_development.md#first-checkout). Most of
-the [docs](./docs/README.md) apply as written. Ignore everything about T3 Connect: it is not here.
+the [docs](./docs/README.md) apply as written; read `~/.not3` wherever they say `~/.t3`. Ignore
+everything about T3 Connect: it is not here.
 
 ## License and trademarks
 

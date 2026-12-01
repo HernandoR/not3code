@@ -6,16 +6,18 @@ mostly conflict-free, and when a conflict does happen it is small and easy to fi
 
 ## Layout
 
-| Path                               | What it is                                                                                                                                          |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/lib/fork/brand.ts`        | The fork's name, ids and URLs, plus `rebrandText` / `rebrandDeep`. To rename the fork, edit this file.                                              |
-| `scripts/lib/fork/vite-rebrand.ts` | Build plugin that rewrites "T3 Code" to the fork name in the web, desktop and server bundles. The ~1,100 strings stay identical to upstream in git. |
-| `scripts/lib/fork/offline.ts`      | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                |
-| `fork/removed-paths.txt`           | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                              |
-| `fork/check.ts`                    | Guard: hook counts, key facts, removed paths, no upload hosts. CI runs it (`.github/workflows/fork-guard.yml`).                                     |
-| `fork/sync-upstream.sh`            | Merge upstream and settle the expected conflicts automatically.                                                                                     |
-| `fork/assets/`                     | The fork's own logo.                                                                                                                                |
-| `apps/server/src/fork/`            | Fork-owned server code (the no-op analytics layer).                                                                                                 |
+| Path                                 | What it is                                                                                                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `scripts/lib/fork/brand.ts`          | The fork's name, link scheme, data folder and URLs, plus `rebrandText` / `rehomeText` / `rebrandDeep`. To rename the fork, edit this file.                         |
+| `scripts/lib/fork/vite-rebrand.ts`   | Build plugin for the web, desktop and server bundles: rewrites "T3 Code" and `~/.t3`, and re-keys translations to match. Upstream's source stays untouched in git. |
+| `scripts/fork-export-icons.ts`       | Draws the fork's icons (PNG/ICO) and DMG art over upstream's, at the same paths and sizes. The sync script re-runs it.                                             |
+| `scripts/lib/fork/offline.ts`        | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                               |
+| `fork/removed-paths.txt`             | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
+| `fork/check.ts`                      | Guard: hook counts, key facts, removed paths, no upload hosts. CI runs it (`.github/workflows/fork-guard.yml`).                                                    |
+| `fork/sync-upstream.sh`              | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
+| `.github/workflows/fork-release.yml` | Tag `v*` → desktop apps and CLI archives for six targets → GitHub Release on the fork.                                                                             |
+| `fork/assets/`                       | The fork's own logo.                                                                                                                                               |
+| `apps/server/src/fork/`              | Fork-owned server code (the no-op analytics layer).                                                                                                                |
 
 ## Hooks into upstream files
 
@@ -31,7 +33,9 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
   configs always fail. Setting `T3CODE_RELAY_URL` cannot bring it back.
 - `infra/relay` and its deploy and preview workflows are deleted (`fork/removed-paths.txt`).
   The `knip.jsonc` entry for it is gone, and so is the `@alchemy.run/test` patch in
-  `pnpm-workspace.yaml`, which only the relay used. pnpm fails on unused patches.
+  `pnpm-workspace.yaml`, which only the relay used. pnpm fails on unused patches. Two `packages/shared`
+  exports only the relay imported (`DPOP_MAX_CLOCK_SKEW_SECONDS`, `importRelayPublicKey`) are
+  module-private now, so knip stays clean.
 
 **no-telemetry**: nothing is uploaded to upstream.
 
@@ -45,12 +49,39 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
 
 **brand**
 
-- `apps/{web,server,desktop}/vite.config.ts` add `forkRebrandPlugin()`.
+- `apps/{web,server,desktop}/vite.config.ts` add `forkRebrandPlugin()` (`apps/web/tsconfig.json`
+  lists `scripts/lib/fork` for it). Built bundles say "Not3 Code" and keep data in `~/.not3`,
+  including the paths the SSH and WSL launcher scripts use on other machines.
 - `scripts/build-desktop-artifact.ts` passes the electron-builder config and staged package
-  metadata through `rebrandDeep`, and names artifacts after the fork.
+  metadata through `rebrandDeep`: names, artifact names, and the `not3code` link scheme.
+- Link scheme `not3code://`: `ElectronProtocol.ts`, `electron-launcher.mjs`, the server's renderer
+  origin in `httpCors.ts`, and the auth-return checks in `packages/shared` (`codexAuthHandoff.ts`,
+  `providerAuthReturnUrl.ts`). Dev builds keep `t3code-dev://`.
+- `apps/desktop/src/app/DesktopUserData.ts`: Electron profile folder `not3code`.
+- App id `io.github.hernandor.not3code` and Linux desktop name `io.github.hernandor.Not3Code`:
+  the installer config (`build-desktop-artifact.ts`) and the matching runtime ids in
+  `DesktopEnvironment.ts` and `DesktopEarlyElectronStartup.ts`. The fork installs next to
+  official T3 Code instead of over it.
+- `packages/shared/src/cliRelease.ts`: `t3 update`, pinned runtimes and remote SSH installs
+  download from this fork's releases. The desktop updater follows the repository it was built in
+  (`GITHUB_REPOSITORY`), so fork CI builds update from the fork.
 - `apps/desktop/package.json` `productName` (JSON has no comments; the guard checks it).
 - `apps/{web,mobile}/src/components/T3Wordmark.tsx` draw the fork's `≠3` mark.
 - `README.md` belongs to the fork entirely.
+
+**locales**: `apps/web/src/i18n/locales.ts`, `apps/mobile/src/i18n/locales.ts` and
+`apps/desktop/src/i18n/messages.ts` offer English and Simplified Chinese only. The other catalogs
+stay in the tree untouched, so translation updates merge cleanly.
+
+## Releasing
+
+Push a tag: `git tag v0.1.0 && git push origin v0.1.0` (or run **Fork release** by hand with a
+version). The workflow runs the guard, builds the JS bundle once, then calls upstream's own
+per-target job (`release-desktop.yml`) for macOS, Linux and Windows on arm64 and x64 on
+GitHub-hosted runners. It publishes installers, updater manifests and CLI archives with
+`SHA256SUMS`. Builds are unsigned unless you add upstream's signing secrets (`CSC_LINK`, Apple
+API keys, Azure Trusted Signing) to the fork. A version with a suffix (`v0.1.0-beta.1`) is a
+prerelease.
 
 ## Syncing with upstream
 
@@ -59,7 +90,8 @@ fork/sync-upstream.sh            # merges upstream/main
 fork/sync-upstream.sh v1.2.3     # or a tag
 ```
 
-The script settles removed paths, `README.md` and `pnpm-lock.yaml`, then runs `node fork/check.ts`.
+The script settles removed paths, `README.md`, `pnpm-lock.yaml` and icons, redraws the icons, then
+runs `node fork/check.ts`.
 If something else conflicts, upstream changed a line next to a hook. Take upstream's version,
 re-apply the hook with its `FORK(...)` comment, and re-run the guard. If the guard says a hook count
 changed after a clean merge, upstream rewrote that hunk: find it with `git grep -n 'FORK(' <file>`.
@@ -69,16 +101,14 @@ shows exactly what the fork did.
 
 ## Known gaps
 
-- **i18n**: strings containing "T3 Code" fall back to English (rebranded) in non-English locales,
-  because translation keys are hashes of the English source. Everything else stays translated.
-- **Bundle ids, URL scheme, state dir**: the desktop app id (`com.t3tools.t3code`), the `t3code://`
-  scheme, the `t3` CLI name and `~/.t3` are unchanged. They are coded in many runtime places, so
-  changing them is a separate, larger change. Don't install the fork next to official T3 Code
-  until that is done: the two would share state.
-- **Updates**: the desktop updater, `t3 update` and the npm self-update still point at upstream's
-  releases. A fork build that updates itself becomes official T3 Code. Don't use in-app updates.
-- **App icons**: the PNG/ICO/`.icon` sets in `assets/` and app resources are still upstream's.
-  `scripts/export-brand-icons.ts` needs macOS Icon Composer. Regenerate them from
-  `fork/assets/logo.svg` on a Mac before distributing builds.
-- **Mobile**: the app config still names upstream's EAS project and bundle ids. The fork does not
-  ship a mobile app.
+- **i18n**: a few rewritten strings (messages with a context, JSX `<T>` blocks) show English in
+  Chinese, because their catalog keys are not a plain hash of the source and cannot be re-keyed.
+- **Names that stay upstream's**: the `t3` CLI command, the `T3CODE_*` env vars, and dev builds'
+  ids and `t3code-dev://` scheme. Don't put the fork's `t3` on `PATH` next to the official one.
+- **npm**: the server still asks npm about the `t3` package for release info. Nothing installs from
+  npm, but update prompts can name upstream versions the fork has not released.
+- **macOS `.icon` bundles** in `assets/*/app-icon.icon` are upstream's Icon Composer sources. Builds
+  don't ship them (they use the PNGs), but `scripts/export-brand-icons.ts` would restore T3 icons
+  from them: use `scripts/fork-export-icons.ts` instead.
+- **Mobile**: the app config still names upstream's EAS project and bundle ids, and Metro does not
+  run the rebrand plugin. The fork does not ship a mobile app.

@@ -22,7 +22,11 @@ const CATALOGS: Readonly<Record<string, () => Promise<{ readonly default: Catalo
   sv: () => import("./translations/sv.json", { with: { type: "json" } }),
   zh: () => import("./translations/zh.json", { with: { type: "json" } }),
 };
-const SUPPORTED_LOCALES = [DEFAULT_LOCALE, ...Object.keys(CATALOGS)];
+// FORK(locales): English and Simplified Chinese only.
+const SUPPORTED_LOCALES = [
+  DEFAULT_LOCALE,
+  ...Object.keys(CATALOGS).filter((locale) => locale === "zh"),
+];
 
 const loadedCatalogs = new Map<string, Catalog>([[DEFAULT_LOCALE, {}]]);
 const listeners = new Set<() => void>();
