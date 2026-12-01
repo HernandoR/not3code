@@ -15,7 +15,7 @@ mostly conflict-free, and when a conflict does happen it is small and easy to fi
 | `fork/removed-paths.txt`             | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
 | `fork/check.ts`                      | Guard: hook counts, key facts, removed paths, no upload hosts. CI runs it (`.github/workflows/fork-guard.yml`).                                                    |
 | `fork/sync-upstream.sh`              | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
-| `.github/workflows/fork-release.yml` | Tag `v*` → desktop apps and CLI archives for six targets → GitHub Release on the fork.                                                                             |
+| `.github/workflows/fork-release.yml` | Tag `v*` → desktop apps and CLI archives (macOS arm64, Linux and Windows arm64 + x64) → GitHub Release on the fork.                                                |
 | `fork/assets/`                       | The fork's own logo.                                                                                                                                               |
 | `apps/server/src/fork/`              | Fork-owned server code (the no-op analytics layer).                                                                                                                |
 
@@ -77,15 +77,12 @@ stay in the tree untouched, so translation updates merge cleanly.
 
 Push a tag: `git tag v0.1.0 && git push origin v0.1.0` (or run **Fork release** by hand with a
 version). The workflow runs the guard, builds the JS bundle once, then calls upstream's own
-per-target job (`release-desktop.yml`) for macOS, Linux and Windows on arm64 and x64 on
-GitHub-hosted runners. It publishes installers, updater manifests and CLI archives with
+per-target job (`release-desktop.yml`) for macOS on Apple Silicon (arm64 only: there is no
+Intel Mac build) and for Linux and Windows on arm64 and x64, on GitHub-hosted runners. Upstream's
+manifest merge needs both macOS architectures, so the workflow merges only the Windows pair. It publishes installers, updater manifests and CLI archives with
 `SHA256SUMS`. Builds are unsigned unless you add upstream's signing secrets (`CSC_LINK`, Apple
 API keys, Azure Trusted Signing) to the fork. A version with a suffix (`v0.1.0-beta.1`) is a
 prerelease.
-
-`scripts/prepare-server-compile-cache.cjs` allows 10 minutes instead of 2 for the step that warms
-the server's compile cache by running the packaged app (`FORK(release)`): on GitHub's 3-core Macs
-the macOS x64 app's first run under Rosetta takes longer than 2 minutes.
 
 ## Syncing with upstream
 
