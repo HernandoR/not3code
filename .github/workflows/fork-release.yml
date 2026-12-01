@@ -244,6 +244,8 @@ jobs:
           set -euo pipefail
           cd release-assets
           shopt -s nullglob
+          # electron-builder's config dump, not an updater feed.
+          rm -f builder-debug.yml
           mac=(*-mac.yml)
           if [[ ${#mac[@]} -eq 0 ]]; then
             echo "No macOS arm64 updater manifest was produced." >&2
