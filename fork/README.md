@@ -83,6 +83,10 @@ GitHub-hosted runners. It publishes installers, updater manifests and CLI archiv
 API keys, Azure Trusted Signing) to the fork. A version with a suffix (`v0.1.0-beta.1`) is a
 prerelease.
 
+`scripts/prepare-server-compile-cache.cjs` allows 10 minutes instead of 2 for the step that warms
+the server's compile cache by running the packaged app (`FORK(release)`): on GitHub's 3-core Macs
+the macOS x64 app's first run under Rosetta takes longer than 2 minutes.
+
 ## Syncing with upstream
 
 ```bash
