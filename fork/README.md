@@ -18,6 +18,7 @@ mostly conflict-free, and when a conflict does happen it is small and easy to fi
 | `.github/workflows/fork-release.yml` | Tag `v*` → desktop apps and CLI archives (macOS arm64, Linux and Windows arm64 + x64) → GitHub Release on the fork.                                                |
 | `fork/assets/`                       | The fork's own logo.                                                                                                                                               |
 | `apps/server/src/fork/`              | Fork-owned server code (the no-op analytics layer).                                                                                                                |
+| `packages/provider-dsh/`             | Fork-owned dsh (DeepSeek Harness) provider driver.                                                                                                                 |
 
 ## Hooks into upstream files
 
@@ -68,6 +69,12 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
 - `apps/desktop/package.json` `productName` (JSON has no comments; the guard checks it).
 - `apps/{web,mobile}/src/components/T3Wordmark.tsx` draw the fork's `≠3` mark.
 - `README.md` belongs to the fork entirely.
+
+**dsh**: a first-party driver for DeepSeek Harness. The driver lives in the fork-owned
+`packages/provider-dsh` (user guide: `docs/user/providers-dsh.md`). Upstream files only register
+it: `builtInDrivers.ts`, `managedProviders.ts`, `providerClients.ts`, the default model and display
+name in `contracts/src/model.ts`, the default-off list in `contracts/src/settings.ts`, and the
+release smoke fixture. The two `package.json` dependencies are checked by the guard's assertions.
 
 **locales**: `apps/web/src/i18n/locales.ts`, `apps/mobile/src/i18n/locales.ts` and
 `apps/desktop/src/i18n/messages.ts` offer English and Simplified Chinese only. The other catalogs

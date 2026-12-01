@@ -46,6 +46,13 @@ const HOOKS: Readonly<Record<string, number>> = {
   "apps/desktop/src/app/DesktopUserData.test.ts": 1,
   "scripts/build-desktop-artifact.test.ts": 3,
   "apps/web/src/i18n/locales.test.ts": 1,
+  // dsh: first-party DeepSeek Harness driver (packages/provider-dsh)
+  "apps/server/src/provider/builtInDrivers.ts": 3,
+  "apps/server/src/policy/managedProviders.ts": 2,
+  "packages/client-runtime/src/providerClients.ts": 2,
+  "packages/contracts/src/model.ts": 3,
+  "packages/contracts/src/settings.ts": 1,
+  "scripts/release-smoke.ts": 1,
 };
 
 /** Facts a hook count alone cannot show. Each is [file, must-include, must-not-include?]. */
@@ -57,6 +64,9 @@ const ASSERTIONS: ReadonlyArray<readonly [string, string, string?]> = [
     "export const relayUrlConfig = forkRelayRemoved<string>();",
   ],
   ["apps/desktop/package.json", '"productName": "Not3 Code (Beta)"'],
+  // dsh: JSON has no comments, so the workspace dependencies are checked here.
+  ["apps/server/package.json", '"@t3tools/provider-dsh": "workspace:*"'],
+  ["packages/client-runtime/package.json", '"@t3tools/provider-dsh": "workspace:*"'],
   ["README.md", "unofficial community fork"],
   ["packages/shared/src/cliRelease.ts", 'const CLI_RELEASE_REPOSITORY = "HernandoR/not3code";'],
   ["apps/desktop/src/electron/ElectronProtocol.ts", 'DESKTOP_PRODUCTION_SCHEME = "not3code";'],
