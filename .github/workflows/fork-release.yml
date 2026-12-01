@@ -111,16 +111,18 @@ jobs:
           retention-days: 1
 
   # Same six targets as upstream, so the macOS and Windows updater manifests merge (both arches are
-  # required). macOS x64 builds under Rosetta on the arm64 runner, as upstream does.
+  # required). macOS needs the macOS 26 SDK (Xcode 26) for the Apple Speech helper; x64 builds under
+  # Rosetta on the arm64 runner, as upstream does.
   desktop:
     name: Desktop ${{ matrix.label }}
     needs: [preflight, build_bundle]
     strategy:
-      fail-fast: true
+      # One failing target should not cancel the others: the run then shows every problem at once.
+      fail-fast: false
       matrix:
         include:
           - label: macOS arm64
-            runner: macos-15
+            runner: macos-26
             platform: mac
             target: dmg
             arch: arm64
@@ -129,7 +131,7 @@ jobs:
             cli_archive: true
             verify_runner: ""
           - label: macOS x64
-            runner: macos-15
+            runner: macos-26
             platform: mac
             target: dmg
             arch: x64
