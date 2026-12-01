@@ -110,9 +110,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Same six targets as upstream, so the macOS and Windows updater manifests merge (both arches are
-  # required). macOS needs the macOS 26 SDK (Xcode 26) for the Apple Speech helper; x64 builds under
-  # Rosetta on the arm64 runner, as upstream does.
+  # Upstream's targets minus macOS x64: the fork ships Apple Silicon Macs only. macOS needs the
+  # macOS 26 SDK (Xcode 26) for the Apple Speech helper.
   desktop:
     name: Desktop ${{ matrix.label }}
     needs: [preflight, build_bundle]
@@ -129,15 +128,6 @@ jobs:
             rust_target: aarch64-apple-darwin
             resource_key: darwin-arm64
             cli_archive: true
-            verify_runner: ""
-          - label: macOS x64
-            runner: macos-26
-            platform: mac
-            target: dmg
-            arch: x64
-            rust_target: x86_64-apple-darwin
-            resource_key: darwin-x64
-            cli_archive: false
             verify_runner: ""
           - label: Linux x64
             runner: ubuntu-24.04
@@ -245,8 +235,36 @@ jobs:
           fi
           sha256sum "${archives[@]}" > SHA256SUMS
 
+      # Upstream's merge requires arm64 and x64 manifests for both macOS and Windows. With macOS
+      # arm64 only, electron-builder's `<channel>-mac.yml` already is the feed, so only Windows
+      # pairs are merged, with upstream's two-file merge tool.
       - name: Merge desktop updater manifests
-        run: node scripts/merge-release-update-manifests.ts release-assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          shopt -s nullglob
+          mac=(*-mac.yml)
+          if [[ ${#mac[@]} -eq 0 ]]; then
+            echo "No macOS arm64 updater manifest was produced." >&2
+            exit 1
+          fi
+          win_x64=(*-win-x64.yml)
+          if [[ ${#win_x64[@]} -eq 0 ]]; then
+            echo "No Windows updater manifests were produced." >&2
+            exit 1
+          fi
+          for x64 in "${win_x64[@]}"; do
+            channel="${x64%-win-x64.yml}"
+            arm64="$channel-win-arm64.yml"
+            if [[ ! -f "$arm64" ]]; then
+              echo "$channel is missing its Windows arm64 manifest." >&2
+              exit 1
+            fi
+            node ../scripts/merge-update-manifests.ts --platform win "$x64" "$arm64" "$channel.yml"
+            rm -- "$x64" "$arm64"
+          done
+          ls -1 *.yml
 
       - name: Publish release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
