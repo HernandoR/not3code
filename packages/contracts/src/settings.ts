@@ -1672,8 +1672,9 @@ export const providerInstanceConfigEnabledFlag = (config: unknown): boolean | un
 };
 
 // Must match each driver's enabled decoding default.
+// FORK(dsh): dsh is off by default, like the other packaged drivers.
 const DEFAULT_DISABLED_PROVIDER_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set(
-  ["cursor", "grok", "fx", "kiro", "muse", "pi", "opencode", "antigravity"].map((driver) =>
+  ["cursor", "grok", "fx", "kiro", "muse", "pi", "opencode", "antigravity", "dsh"].map((driver) =>
     ProviderDriverKind.make(driver),
   ),
 );
