@@ -50,7 +50,8 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
 **brand**
 
 - `apps/{web,server,desktop}/vite.config.ts` add `forkRebrandPlugin()` (`apps/web/tsconfig.json`
-  lists `scripts/lib/fork` for it). Built bundles say "Not3 Code" and keep data in `~/.not3`,
+  lists `scripts/lib/fork` for it). Built bundles say "Not3 Code" (and "Not3" for upstream's
+  "T3 home", "T3 server" and the like, except "T3 Chat") and keep data in `~/.not3`,
   including the paths the SSH and WSL launcher scripts use on other machines.
 - `scripts/build-desktop-artifact.ts` passes the electron-builder config and staged package
   metadata through `rebrandDeep`: names, artifact names, and the `not3code` link scheme.
@@ -65,6 +66,21 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
 - `packages/shared/src/cliRelease.ts`: `t3 update`, pinned runtimes and remote SSH installs
   download from this fork's releases. The desktop updater follows the repository it was built in
   (`GITHUB_REPOSITORY`), so fork CI builds update from the fork.
+- Release links (update toasts, release notes, startup recovery, "Download" buttons) open the
+  fork's GitHub releases: `desktopUpdate.logic.ts`, `DesktopStartupRecovery.ts`, `branding.ts`,
+  `bootError.ts`, all through `CLI_RELEASES_PAGE_URL`.
+- `apps/web/src/index.css`: the stock theme's primary is the fork's purple (`#7e22ce` light,
+  `#b27ae2` dark). Named themes keep their own colors.
+- Other projects' names: the "T3 Chat" theme is called "Blossom" (`packages/shared/src/themePalettes.ts`;
+  its id stays `t3-chat`, so saved choices keep working). The T3 Chat account-linking screens sit
+  behind T3 Connect, which the fork removed, so nobody sees them.
+- The CLI executable and command are `not3` (`CLI_COMMAND_NAME` in `packages/shared/src/cliRelease.ts`),
+  so the fork never starts official T3 Code's `t3` or the other way round. Every place that names,
+  installs, finds or starts the executable reads it: release archives (`build-cli-archive.ts`), the
+  SSH and WSL remote runners, pinned runtimes and their launchers, `not3 install`/`update`, the
+  service launcher (`serviceLauncher.ts` spells it out: its bootstrap takes no shared imports), and
+  the desktop's PATH link. Release archive _names_ stay `t3-<version>-<platform>`. Copy that
+  mentions `t3` in text is not rewritten.
 - `apps/desktop/package.json` `productName` (JSON has no comments; the guard checks it).
 - `apps/{web,mobile}/src/components/T3Wordmark.tsx` draw the fork's `≠3` mark.
 - `README.md` belongs to the fork entirely.

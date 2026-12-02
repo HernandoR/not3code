@@ -19,13 +19,21 @@ export const FORK_BRAND = {
 
 /** Case-sensitive, so the fork's own name ("Not3 Code", lowercase "t3") is never rewritten twice. */
 const UPSTREAM_PRODUCT_NAME = /\bT3([ -])Code\b/g;
+/**
+ * "T3" as a name in copy ("T3 home", "T3 server", "the T3 team"). A space never sits inside an
+ * identifier, so this only meets strings and comments. "T3 Chat" is another product.
+ */
+const UPSTREAM_SHORT_NAME = /(?<![\w.$/-])T3(?= (?!Chat\b)[A-Za-z])/g;
+const FORK_SHORT_NAME = FORK_BRAND.name.split(" ", 1)[0] ?? FORK_BRAND.name;
 
 /** Rewrites upstream's product name in user-facing copy to the fork's. */
 export function rebrandText(text: string): string {
   // Keeps upstream's separator: "T3-Code-x64.AppImage" and German "T3-Code-Server" use a hyphen.
-  return text.replace(UPSTREAM_PRODUCT_NAME, (_match, separator: string) =>
-    FORK_BRAND.name.replace(" ", separator),
-  );
+  return text
+    .replace(UPSTREAM_PRODUCT_NAME, (_match, separator: string) =>
+      FORK_BRAND.name.replace(" ", separator),
+    )
+    .replace(UPSTREAM_SHORT_NAME, FORK_SHORT_NAME);
 }
 
 // The home data folder, only where code names it under a home directory. A repo-relative `.t3/`

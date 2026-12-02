@@ -6,6 +6,8 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+// FORK(brand): the CLI executable is `not3` (CLI_COMMAND_NAME).
+import { CLI_COMMAND_NAME } from "@t3tools/shared/cliRelease";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
@@ -195,7 +197,7 @@ await Effect.runPromise(Command.runWith(sshHelperCommand, { version: "1.2.3" })(
 `,
       );
       NodeFS.writeFileSync(
-        NodePath.join(version, "t3"),
+        NodePath.join(version, CLI_COMMAND_NAME),
         `#!/bin/sh
 set -eu
 if [ "$1" = --version ]; then printf 1.2.3; exit; fi

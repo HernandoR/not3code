@@ -1,5 +1,7 @@
 import * as NodeOS from "node:os";
 
+// FORK(brand): the CLI executable and command are `not3` (CLI_COMMAND_NAME), not upstream's `t3`.
+import { CLI_COMMAND_NAME } from "@t3tools/shared/cliRelease";
 import { parsePersistedServerObservabilitySettings } from "@t3tools/shared/serverSettings";
 import { currentDesktopBootstrapToken } from "@t3tools/shared/desktopBootstrapToken";
 import {
@@ -443,7 +445,7 @@ const runWslPreflight = Effect.fn("desktop.backendConfiguration.wslPreflight")(f
           _tag: "Ready",
           runningDistro,
           windowsEntryPath: environment.backendEntryPath,
-          runtime: { kind: "executable", entryPath: `${runtime.linuxAppRoot}/t3` },
+          runtime: { kind: "executable", entryPath: `${runtime.linuxAppRoot}/${CLI_COMMAND_NAME}` },
           resolvedPath: stagedProbe.resolvedPath,
           t3Home: stagedProbe.t3Home,
           runtimeId: input.runtimeArchive.runtimeId,

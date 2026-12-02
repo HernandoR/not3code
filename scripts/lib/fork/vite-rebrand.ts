@@ -9,7 +9,7 @@ import * as NodePath from "node:path";
 import { rebrandText, rehomeText } from "./brand.ts";
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|json|html)$/;
-const NEEDS_REWRITE = /T3[ -]Code|\.t3\b/;
+const NEEDS_REWRITE = /T3[ -][A-Za-z]|\.t3\b/;
 const CATALOG_FILE = /\/i18n\/translations\/[^/]+\.json$/;
 
 type HashMessage = (message: string, options: { readonly $format: "ICU" }) => string;
