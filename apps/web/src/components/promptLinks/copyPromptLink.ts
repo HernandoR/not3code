@@ -19,6 +19,8 @@ import { configuredHostedAppUrl } from "~/hostedPairing";
 import { draftModelSelectionApplies } from "~/lib/chatThreadActions";
 
 import { stackedThreadToast, toastManager } from "../ui/toast";
+
+const FORK_NO_HOSTED_APP = true;
 import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 
@@ -31,6 +33,8 @@ export function promptLinkFor(
     readonly model: string | null;
   },
 ): string | null {
+  // FORK(no-upstream): a prompt link only opens on upstream's hosted app, so the fork offers none.
+  if (FORK_NO_HOSTED_APP) return null;
   const trimmed = isAttachmentOnlyBootstrapPrompt(prompt) ? "" : prompt.trim();
   if (trimmed.length === 0 || trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
   return buildNewThreadLink({ prompt: trimmed, ...context, origin: configuredHostedAppUrl() });

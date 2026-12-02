@@ -8,6 +8,7 @@ export const THREAD_LINK_PROTOCOL = "t3-thread";
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
 const HOSTED_PREFIX = `${DEFAULT_HOSTED_APP_URL}/threads/`;
+const FORK_NO_HOSTED_APP = true;
 const HOSTED_SEGMENT = "[A-Za-z0-9_%-]+";
 const HOSTED_LINK = `${HOSTED_PREFIX.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}${HOSTED_SEGMENT}/${HOSTED_SEGMENT}`;
 const THREAD_HREF = String.raw`t3-thread:\/\/v[12]\/`;
@@ -159,6 +160,9 @@ const hostedSegment = (id: string) =>
 
 /** Opens the thread from anywhere: the hosted app offers the desktop app, the mobile app, or itself. */
 export function hostedThreadLink(ref: ScopedThreadRef, origin = DEFAULT_HOSTED_APP_URL): string {
+  // FORK(no-upstream): the fork has no hosted app; copied links are in-app autolinks, which paste
+  // back as chips even as bare text.
+  if (FORK_NO_HOSTED_APP) return formatThreadLink(ref);
   const path = `/threads/${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`;
   return new URL(path, origin).toString();
 }
@@ -261,6 +265,8 @@ export function formatHostedThreadLink(
   label: string,
   origin?: string,
 ): string {
+  // FORK(no-upstream): see hostedThreadLink.
+  if (FORK_NO_HOSTED_APP) return formatThreadLink(ref, label);
   const href = hostedThreadLink(ref, origin);
   const cleaned = linkLabel(label);
   return cleaned ? `[${cleaned}](${href})` : href;

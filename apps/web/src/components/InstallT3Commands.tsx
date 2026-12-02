@@ -1,3 +1,5 @@
+// FORK(brand): the fork's installers, published with its releases.
+import { CLI_INSTALL_COMMAND } from "@t3tools/shared/cliRelease";
 import { T } from "gt-react";
 import { cn } from "~/lib/utils";
 
@@ -17,9 +19,9 @@ export function InstallT3Commands({
   return (
     <div className={cn("space-y-2", className)}>
       <p className="text-xs text-muted-foreground">macOS, Linux</p>
-      <CommandBlock command="curl -fsSL https://t3.codes/install.sh | sh" />
+      <CommandBlock command={CLI_INSTALL_COMMAND.posix} />
       <p className="text-xs text-muted-foreground">Windows (PowerShell)</p>
-      <CommandBlock command="irm https://t3.codes/install.ps1 | iex" />
+      <CommandBlock command={CLI_INSTALL_COMMAND.windows} />
       <p className="text-xs text-muted-foreground">
         <T>Then</T>
       </p>

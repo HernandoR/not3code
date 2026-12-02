@@ -8,7 +8,8 @@ export function providerAuthReturnUrl(value: string | undefined): string | undef
     const desktop = ["not3code:", "t3code-dev:"].includes(url.protocol) && url.host === "app";
     const web =
       ["http:", "https:"].includes(url.protocol) &&
-      (isLoopbackHost(url.hostname) || url.origin === "https://app.t3.codes");
+      // FORK(no-upstream): no return to upstream's hosted app.
+      isLoopbackHost(url.hostname);
     if (
       url.username ||
       url.password ||

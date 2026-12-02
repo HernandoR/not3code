@@ -8,6 +8,15 @@ export const CLI_RELEASE_REPOSITORY = "HernandoR/not3code";
 /** The CLI executable, the command it installs and its release archives' prefix; upstream's is `t3`. */
 export const CLI_COMMAND_NAME = "not3";
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
+/** The installers fork-release.yml attaches to every release (scripts/fork-build-installers.ts). */
+export const CLI_INSTALL_SCRIPT_URL = {
+  posix: `${CLI_RELEASES_PAGE_URL}/latest/download/install.sh`,
+  windows: `${CLI_RELEASES_PAGE_URL}/latest/download/install.ps1`,
+} as const;
+export const CLI_INSTALL_COMMAND = {
+  posix: `curl -fsSL ${CLI_INSTALL_SCRIPT_URL.posix} | sh`,
+  windows: `irm ${CLI_INSTALL_SCRIPT_URL.windows} | iex`,
+} as const;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 

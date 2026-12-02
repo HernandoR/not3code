@@ -12,12 +12,13 @@ mostly conflict-free, and when a conflict does happen it is small and easy to fi
 | `scripts/lib/fork/vite-rebrand.ts`   | Build plugin for the web, desktop and server bundles: rewrites "T3 Code" and `~/.t3`, and re-keys translations to match. Upstream's source stays untouched in git. |
 | `scripts/fork-export-icons.ts`       | Draws the fork's icons (PNG/ICO) and DMG art over upstream's, at the same paths and sizes. The sync script re-runs it.                                             |
 | `scripts/lib/fork/offline.ts`        | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                               |
+| `scripts/fork-build-installers.ts`   | Writes the fork's `install.sh` / `install.ps1` from upstream's at release time (`not3`, `~/.not3`, the fork's releases).                                           |
 | `fork/removed-paths.txt`             | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
-| `fork/check.ts`                      | Guard: hook counts, key facts, removed paths, no upload hosts. CI runs it (`.github/workflows/fork-guard.yml`).                                                    |
+| `fork/check.ts`                      | Guard: hook counts, key facts, removed paths, no upload hosts, no live upstream fetches. CI runs it (`.github/workflows/fork-guard.yml`).                          |
 | `fork/sync-upstream.sh`              | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
 | `.github/workflows/fork-release.yml` | Tag `v*` → desktop apps and CLI archives (macOS arm64, Linux and Windows arm64 + x64) → GitHub Release on the fork.                                                |
 | `fork/assets/`                       | The fork's own logo.                                                                                                                                               |
-| `apps/server/src/fork/`              | Fork-owned server code (the no-op analytics layer).                                                                                                                |
+| `apps/server/src/fork/`              | Fork-owned server code (the no-op analytics and npm release layers).                                                                                               |
 
 ## Hooks into upstream files
 
@@ -46,6 +47,22 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
 - `apps/mobile/app.config.ts` has no default trace collector. Mobile crash reports went only
   through the relay, so with no relay URL they have nowhere to go.
 - A user's own OTLP export (Settings → Maintenance → Diagnostics, `T3CODE_OTLP_*`) is unchanged.
+
+**no-upstream**: nothing upstream publishes changes what a running fork build does.
+
+- `apps/server/src/provider/ModelManifest.ts` refreshes the model manifest from the fork's `main`,
+  not upstream's. Upstream manifest changes arrive with a merge.
+- The triage agent (`not3 triage`, in-app triage) fetches its playbook, clones source and files
+  issues against the fork: `TriageService.ts`, `triagePrompt.ts` and `.github/triage/PLAYBOOK.md`
+  (the last two must stay byte-identical).
+- `apps/server/src/ws.ts` provides `apps/server/src/fork/NoNpmRelease.ts`: npm's `t3` package is
+  upstream's, so release lookups answer "not found" and the update-track switch finds no release.
+- No links to upstream's hosted app (`app.t3.codes`): its pages are upstream's code and would read
+  whatever the link carries. Pairing links go straight to the server (`pairingUrls.ts`), copied
+  thread links are in-app `t3-thread://v2/` links that paste back as chips (`threadLinks.ts`),
+  "Copy prompt link" is gone (`copyPromptLink.ts`), and a Codex sign-in returns only to loopback
+  origins (`providerAuthReturnUrl.ts`). `DEFAULT_HOSTED_APP_URL` stays so pasted upstream links
+  still read as threads.
 
 **brand**
 
@@ -123,8 +140,6 @@ shows exactly what the fork did.
   Chinese, because their catalog keys are not a plain hash of the source and cannot be re-keyed.
 - **Names that stay upstream's**: the `t3` CLI command, the `T3CODE_*` env vars, and dev builds'
   ids and `t3code-dev://` scheme. Don't put the fork's `t3` on `PATH` next to the official one.
-- **npm**: the server still asks npm about the `t3` package for release info. Nothing installs from
-  npm, but update prompts can name upstream versions the fork has not released.
 - **macOS `.icon` bundles** in `assets/*/app-icon.icon` are upstream's Icon Composer sources. Builds
   don't ship them (they use the PNGs), but `scripts/export-brand-icons.ts` would restore T3 icons
   from them: use `scripts/fork-export-icons.ts` instead.

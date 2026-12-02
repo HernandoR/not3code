@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Fork-owned: fails when an upstream merge undid the fork (lost hook, removed path back, upload host).
+// Fork-owned: fails when an upstream merge undid the fork (lost hook, removed path back, upload host,
+// live upstream source).
 // HOOKS counts the `FORK(<kind>)` comments each upstream file must keep; update it with the hook.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -18,6 +19,16 @@ const HOOKS: Readonly<Record<string, number>> = {
   "packages/shared/src/dpop.ts": 1,
   "packages/shared/src/relayJwt.ts": 1,
   "pnpm-workspace.yaml": 1,
+  // no-upstream: nothing upstream publishes changes a running fork build
+  "apps/server/src/provider/ModelManifest.ts": 1,
+  "apps/server/src/triage/TriageService.ts": 1,
+  "apps/server/src/triage/triagePrompt.ts": 1,
+  "apps/server/src/ws.ts": 1,
+  "apps/server/src/cloud/npmRelease.ts": 1,
+  // no-upstream: no pairing credential, prompt or thread link goes to upstream's hosted app
+  "apps/web/src/components/settings/pairingUrls.ts": 1,
+  "apps/web/src/components/promptLinks/copyPromptLink.ts": 1,
+  "packages/shared/src/threadLinks.ts": 2,
   // brand: build plugin, installer, wordmark
   "apps/web/vite.config.ts": 2,
   "apps/web/tsconfig.json": 1,
@@ -31,7 +42,7 @@ const HOOKS: Readonly<Record<string, number>> = {
   "apps/desktop/scripts/electron-launcher.mjs": 1,
   "apps/server/src/httpCors.ts": 1,
   "packages/shared/src/codexAuthHandoff.ts": 1,
-  "packages/shared/src/providerAuthReturnUrl.ts": 1,
+  "packages/shared/src/providerAuthReturnUrl.ts": 2,
   "apps/desktop/src/app/DesktopUserData.ts": 1,
   "apps/desktop/src/app/DesktopEarlyElectronStartup.ts": 1,
   "apps/desktop/src/app/DesktopEnvironment.ts": 1,
@@ -50,6 +61,9 @@ const HOOKS: Readonly<Record<string, number>> = {
   "apps/server/src/cloud/pinnedRuntime.ts": 1,
   "apps/server/src/cloud/serviceLauncherClient.ts": 1,
   "apps/server/src/cli/install.ts": 1,
+  // brand: install instructions name the fork's installer (scripts/fork-build-installers.ts)
+  "apps/server/src/cloud/servicePreflight.ts": 1,
+  "apps/web/src/components/InstallT3Commands.tsx": 1,
   "apps/server/src/cli/update.ts": 1,
   "apps/server/src/cli/invocation.ts": 1,
   "apps/desktop/src/app/DesktopCliCommand.ts": 1,
@@ -88,6 +102,16 @@ const HOOKS: Readonly<Record<string, number>> = {
   "packages/ssh/src/tunnel.test.ts": 1,
   "apps/web/src/i18n/locales.test.ts": 1,
   "apps/web/src/components/desktopUpdate.logic.test.ts": 1,
+  // tests for no-upstream
+  "apps/web/src/components/settings/pairingUrls.test.ts": 1,
+  "apps/server/src/cloud/servicePreflight.test.ts": 1,
+  "apps/web/src/components/chat/MarkdownThreadLink.browser.test.tsx": 1,
+  "apps/desktop/src/app/CodexAuthCallback.test.ts": 1,
+  "apps/server/src/mcp/toolkits/project/handlers.test.ts": 1,
+  "packages/client-runtime/src/threadReference.test.ts": 2,
+  "packages/shared/src/codexAuthHandoff.test.ts": 1,
+  "packages/shared/src/promptLinks.test.ts": 1,
+  "packages/shared/src/threadLinks.test.ts": 1,
 };
 
 /** Facts a hook count alone cannot show. Each is [file, must-include, must-not-include?]. */
@@ -109,6 +133,13 @@ const ASSERTIONS: ReadonlyArray<readonly [string, string, string?]> = [
   // Runtime ids must match the installer's (scripts/lib/fork/brand.ts appId / linuxDesktopName).
   ["apps/desktop/src/app/DesktopEnvironment.ts", '"io.github.hernandor.not3code"'],
   ["apps/desktop/src/app/DesktopEarlyElectronStartup.ts", '"io.github.hernandor.Not3Code.desktop"'],
+  ["apps/server/src/ws.ts", "Layer.provide(NoNpmRelease.layer)", "Layer.provide(NpmRelease.layer)"],
+  // The triage agent follows whatever playbook it fetches, so it must fetch the fork's.
+  [".github/triage/PLAYBOOK.md", "HernandoR/not3code", "pingdotgg/t3code"],
+  // Pairing links carry a credential; they must never be built on a hosted app.
+  ["apps/web/src/components/settings/pairingUrls.ts", "const FORK_NO_HOSTED_APP = true;"],
+  ["packages/shared/src/threadLinks.ts", "const FORK_NO_HOSTED_APP = true;"],
+  ["apps/web/src/components/promptLinks/copyPromptLink.ts", "const FORK_NO_HOSTED_APP = true;"],
   // Icons and DMG art come from scripts/fork-export-icons.ts; rerun it when this fails.
   ["apps/desktop/resources/dmg/dmg-background-latest.svg", "Not3 Code", "M33.4509"],
 ];
@@ -119,10 +150,26 @@ const UPLOAD_HOST_ALLOWED = new Set([
   // Upstream's analytics service: kept so its tests run, never provided (server.ts uses NoTelemetry).
   "apps/server/src/telemetry/AnalyticsService.ts",
 ]);
+/** Upstream sources a running build would fetch, act on, or send users to. No shipped file may name them. */
+const UPSTREAM_FETCHES = [
+  "raw.githubusercontent.com/pingdotgg/",
+  "registry.npmjs.org/t3/",
+  // Upstream's hosted web app: links there hand it prompts, thread ids or pairing credentials.
+  "https://app.t3.codes",
+  // Upstream's installers install upstream's `t3`, not the fork's `not3`.
+  "t3.codes/install",
+];
+const UPSTREAM_FETCH_ALLOWED: ReadonlyMap<string, string> = new Map([
+  // Upstream's npm lookup: kept so its tests run, never provided (ws.ts uses NoNpmRelease).
+  ["apps/server/src/cloud/npmRelease.ts", "registry.npmjs.org/t3/"],
+  // Kept to recognize pasted upstream links and for removed Connect code; the fork never links to it.
+  ["packages/shared/src/connectAuth.ts", "https://app.t3.codes"],
+]);
 const SCANNED_DIRS = ["apps", "packages", "scripts"];
 const SCANNED_FILE = /\.(?:[cm]?[jt]sx?|json)$/;
+// apps/marketing is upstream's own website; the fork does not deploy it.
 const SKIPPED_FILE =
-  /\.(?:test|spec)\.[cm]?[jt]sx?$|\/(?:node_modules|dist|dist-electron|\.turbo)\//;
+  /\.(?:test|spec)\.[cm]?[jt]sx?$|\/(?:node_modules|dist|dist-electron|\.turbo)\/|^apps\/marketing\//;
 
 const failures: string[] = [];
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
@@ -159,10 +206,15 @@ const walk = (dir: string): string[] =>
   });
 
 for (const file of SCANNED_DIRS.flatMap(walk)) {
-  if (UPLOAD_HOST_ALLOWED.has(file)) continue;
   const text = read(file);
-  for (const host of UPLOAD_HOSTS) {
-    if (text.includes(host)) failures.push(`${file}: names upload host ${host}`);
+  if (!UPLOAD_HOST_ALLOWED.has(file)) {
+    for (const host of UPLOAD_HOSTS) {
+      if (text.includes(host)) failures.push(`${file}: names upload host ${host}`);
+    }
+  }
+  for (const source of UPSTREAM_FETCHES) {
+    if (UPSTREAM_FETCH_ALLOWED.get(file) === source) continue;
+    if (text.includes(source)) failures.push(`${file}: points at upstream ${source}`);
   }
 }
 

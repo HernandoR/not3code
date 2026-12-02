@@ -127,6 +127,8 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
   });
 });
 
+// FORK(no-upstream): ws.ts provides fork/NoNpmRelease.ts instead; kept for upstream merges.
+/** @public */
 export const layer = Layer.effect(NpmRelease, make()).pipe(
   Layer.provide([ProcessRunner.layer, FetchHttpClient.layer]),
 );
