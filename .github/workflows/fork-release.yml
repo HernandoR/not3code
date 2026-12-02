@@ -28,6 +28,9 @@ jobs:
     name: Preflight
     if: github.repository != 'pingdotgg/t3code'
     runs-on: ubuntu-24.04
+    # The macOS build runs on the owner's self-hosted Mac: a release the owner did not start waits
+    # here for approval in the `macos-self-hosted` environment (required reviewer: the owner).
+    environment: ${{ (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner) && '' || 'macos-self-hosted' }}
     timeout-minutes: 15
     outputs:
       version: ${{ steps.meta.outputs.version }}
@@ -111,7 +114,8 @@ jobs:
           retention-days: 1
 
   # Upstream's targets minus macOS x64: the fork ships Apple Silicon Macs only. macOS needs the
-  # macOS 26 SDK (Xcode 26) for the Apple Speech helper.
+  # macOS 26 SDK (Xcode 26) or newer for the Apple Speech helper; it builds on the owner's
+  # self-hosted macOS 27 runner.
   desktop:
     name: Desktop ${{ matrix.label }}
     needs: [preflight, build_bundle]
@@ -121,7 +125,7 @@ jobs:
       matrix:
         include:
           - label: macOS arm64
-            runner: macos-26
+            runner: self-hosted
             platform: mac
             target: dmg
             arch: arm64

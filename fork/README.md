@@ -91,8 +91,12 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
 `apps/desktop/src/i18n/messages.ts` offer English and Simplified Chinese only. The other catalogs
 stay in the tree untouched, so translation updates merge cleanly.
 
-**ci**: `.github/workflows/ci.yml` and `mobile-fingerprint-check.yml` run on GitHub-hosted runners
-(`ubuntu-24.04`, `macos-26`). Upstream's Blacksmith labels have no runners here, so a job on one
+**ci**: `.github/workflows/ci.yml` and `mobile-fingerprint-check.yml` run on GitHub-hosted Linux
+runners (`ubuntu-24.04`). macOS jobs (the native mobile lint and the macOS release build) run on the
+owner's self-hosted Mac (`runs-on: self-hosted`). A run the owner did not start, push and trigger
+both, waits for approval in the `macos-self-hosted` environment, whose required reviewer is the owner.
+The repository is public, so keep that environment's reviewer rule: without it, anyone's pull
+request would run on the Mac. Upstream's Blacksmith labels have no runners here, so a job on one
 queues forever; the guard fails if a merge brings one back. Job timeouts are raised for the smaller
 runners. Upstream's other Blacksmith workflows (mobile builds, upstream releases) do not run in the fork.
 
@@ -101,7 +105,8 @@ runners. Upstream's other Blacksmith workflows (mobile builds, upstream releases
 Push a tag: `git tag v0.1.0 && git push origin v0.1.0` (or run **Fork release** by hand with a
 version). The workflow runs the guard, builds the JS bundle once, then calls upstream's own
 per-target job (`release-desktop.yml`) for macOS on Apple Silicon (arm64 only: there is no
-Intel Mac build) and for Linux and Windows on arm64 and x64, on GitHub-hosted runners. Upstream's
+Intel Mac build, on the self-hosted Mac) and for Linux and Windows on arm64 and x64, on
+GitHub-hosted runners. Upstream's
 manifest merge needs both macOS architectures, so the workflow merges only the Windows pair. It publishes installers, updater manifests and CLI archives with
 `SHA256SUMS`. Builds are unsigned unless you add upstream's signing secrets (`CSC_LINK`, Apple
 API keys, Azure Trusted Signing) to the fork. A version with a suffix (`v0.1.0-beta.1`) is a

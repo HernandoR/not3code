@@ -13,8 +13,10 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# FORK(ci): GitHub-hosted runners. Upstream's Blacksmith labels have no runners
+# FORK(ci): GitHub-hosted Linux runners. Upstream's Blacksmith labels have no runners
 # in the fork, so its jobs queued forever. Timeouts are raised for the smaller runners.
+# macOS runs on the owner's self-hosted Mac. A run the owner did not start waits for
+# approval in the `macos-self-hosted` environment (required reviewer: the owner).
 jobs:
   # Skips jobs a pull request cannot affect: a web change does not run the
   # server shards, a server change does not run the mobile tests, and the macOS
@@ -606,7 +608,8 @@ jobs:
     name: Mobile Native Static Analysis
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.mobile_native != 'false' }}
-    runs-on: macos-26
+    runs-on: self-hosted
+    environment: ${{ (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner) && '' || 'macos-self-hosted' }}
     timeout-minutes: 10
     steps:
       - name: Checkout
