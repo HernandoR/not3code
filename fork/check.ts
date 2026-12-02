@@ -60,6 +60,9 @@ const HOOKS: Readonly<Record<string, number>> = {
   "scripts/build-desktop-artifact.ts": 10,
   "scripts/smoke-cli-archive.ts": 1,
   ".github/workflows/release-desktop.yml": 1,
+  // ci: GitHub-hosted runners instead of Blacksmith
+  ".github/workflows/ci.yml": 1,
+  ".github/workflows/mobile-fingerprint-check.yml": 1,
   // locales
   "apps/web/src/i18n/locales.ts": 1,
   "apps/mobile/src/i18n/locales.ts": 1,
@@ -109,6 +112,13 @@ const ASSERTIONS: ReadonlyArray<readonly [string, string, string?]> = [
   // Runtime ids must match the installer's (scripts/lib/fork/brand.ts appId / linuxDesktopName).
   ["apps/desktop/src/app/DesktopEnvironment.ts", '"io.github.hernandor.not3code"'],
   ["apps/desktop/src/app/DesktopEarlyElectronStartup.ts", '"io.github.hernandor.Not3Code.desktop"'],
+  // The fork has no Blacksmith runners: jobs on its labels queue forever.
+  [".github/workflows/ci.yml", "runs-on: ubuntu-24.04", "runs-on: blacksmith"],
+  [
+    ".github/workflows/mobile-fingerprint-check.yml",
+    "runs-on: ubuntu-24.04",
+    "runs-on: blacksmith",
+  ],
   // Icons and DMG art come from scripts/fork-export-icons.ts; rerun it when this fails.
   ["apps/desktop/resources/dmg/dmg-background-latest.svg", "Not3 Code", "M33.4509"],
 ];

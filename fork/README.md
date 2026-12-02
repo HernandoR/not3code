@@ -90,6 +90,11 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
 `apps/desktop/src/i18n/messages.ts` offer English and Simplified Chinese only. The other catalogs
 stay in the tree untouched, so translation updates merge cleanly.
 
+**ci**: `.github/workflows/ci.yml` and `mobile-fingerprint-check.yml` run on GitHub-hosted runners
+(`ubuntu-24.04`, `macos-26`). Upstream's Blacksmith labels have no runners here, so a job on one
+queues forever; the guard fails if a merge brings one back. Job timeouts are raised for the smaller
+runners. Upstream's other Blacksmith workflows (mobile builds, upstream releases) do not run in the fork.
+
 ## Releasing
 
 Push a tag: `git tag v0.1.0 && git push origin v0.1.0` (or run **Fork release** by hand with a
