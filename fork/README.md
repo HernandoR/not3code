@@ -79,7 +79,8 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
   installs, finds or starts the executable reads it: release archives (`build-cli-archive.ts`), the
   SSH and WSL remote runners, pinned runtimes and their launchers, `not3 install`/`update`, the
   service launcher (`serviceLauncher.ts` spells it out: its bootstrap takes no shared imports), and
-  the desktop's PATH link. Release archive _names_ stay `t3-<version>-<platform>`. Copy that
+  the desktop's PATH link. Release archives are `not3-<version>-<platform>`, so the release smoke
+  test (`smoke-cli-archive.ts`) and the workflows' archive globs use `not3-*` too. Copy that
   mentions `t3` in text is not rewritten.
 - `apps/desktop/package.json` `productName` (JSON has no comments; the guard checks it).
 - `apps/{web,mobile}/src/components/T3Wordmark.tsx` draw the fork's `≠3` mark.
