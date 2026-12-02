@@ -70,7 +70,7 @@ const HOOKS: Readonly<Record<string, number>> = {
   "apps/desktop/src/app/DesktopCliShim.ts": 1,
   "apps/desktop/src/backend/DesktopBackendConfiguration.ts": 1,
   "apps/desktop/src/wsl/DesktopWslEnvironment.ts": 1,
-  "scripts/build-cli-archive.ts": 1,
+  "scripts/build-cli-archive.ts": 2,
   "scripts/build-desktop-artifact.ts": 10,
   "scripts/smoke-cli-archive.ts": 1,
   ".github/workflows/release-desktop.yml": 1,
