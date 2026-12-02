@@ -13,7 +13,7 @@ mostly conflict-free, and when a conflict does happen it is small and easy to fi
 | `scripts/fork-export-icons.ts`       | Draws the fork's icons (PNG/ICO) and DMG art over upstream's, at the same paths and sizes. The sync script re-runs it.                                             |
 | `scripts/lib/fork/offline.ts`        | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                               |
 | `scripts/fork-build-installers.ts`   | Writes the fork's `install.sh` / `install.ps1` from upstream's at release time (`not3`, `~/.not3`, the fork's releases).                                           |
-| `fork/runners.ts`                    | Moves every workflow job off Blacksmith onto GitHub-hosted runners, and macOS jobs to the self-hosted Mac. Sync re-runs it.                                        |
+| `fork/runners.ts`                    | Moves every workflow job off Blacksmith onto GitHub-hosted runners (macOS jobs: `macos-26`). Sync re-runs it.                                                      |
 | `fork/removed-paths.txt`             | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
 | `fork/check.ts`                      | Guard: hook counts, key facts, removed paths, no upload hosts, no live upstream fetches. CI runs it (`.github/workflows/fork-guard.yml`).                          |
 | `fork/sync-upstream.sh`              | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
@@ -110,19 +110,16 @@ stay in the tree untouched, so translation updates merge cleanly.
 
 ## CI runners
 
-The fork uses only GitHub's infrastructure: GitHub-hosted Linux and Windows runners, plus one
-self-hosted Apple Silicon Mac for every macOS job (release builds, mobile native analysis). Register
-that Mac under the repository's Actions runners with the label `not3-macos-arm64`
-(`./config.sh --labels not3-macos-arm64`); macOS jobs queue until it is online. It needs Xcode and
-its command line tools; the workflows install Node, pnpm and Rust themselves.
+The fork uses only GitHub's infrastructure. Upstream's workflows ask for Blacksmith runners, which
+never pick up this repository's jobs; `fork/runners.ts` maps them to GitHub-hosted ones (Linux,
+Windows, and `macos-26` for macOS jobs).
 
 ## Releasing
 
 Push a tag: `git tag v0.1.0 && git push origin v0.1.0` (or run **Fork release** by hand with a
 version). The workflow runs the guard, builds the JS bundle once, then calls upstream's own
 per-target job (`release-desktop.yml`) for macOS on Apple Silicon (arm64 only: there is no
-Intel Mac build, on the self-hosted Mac) and for Linux and Windows on arm64 and x64, on
-GitHub-hosted runners. Upstream's
+Intel Mac build) and for Linux and Windows on arm64 and x64, on GitHub-hosted runners. Upstream's
 manifest merge needs both macOS architectures, so the workflow merges only the Windows pair. It publishes installers, updater manifests and CLI archives with
 `SHA256SUMS`. Builds are unsigned unless you add upstream's signing secrets (`CSC_LINK`, Apple
 API keys, Azure Trusted Signing) to the fork. A version with a suffix (`v0.1.0-beta.1`) is a

@@ -57,7 +57,7 @@ if [[ -n $(git status --porcelain -- assets apps/web/public apps/desktop/resourc
   git commit -m "chore(fork): redraw icons after upstream sync"
 fi
 
-# Upstream may have added jobs on Blacksmith or GitHub-hosted macOS runners: move them again.
+# Upstream may have added jobs on Blacksmith runners: move them to GitHub-hosted ones.
 node fork/runners.ts
 if [[ -n $(git status --porcelain -- .github) ]]; then
   git add -- .github

@@ -220,12 +220,12 @@ for (const file of SCANNED_DIRS.flatMap(walk)) {
   }
 }
 
-// Upstream's Blacksmith and GitHub-hosted macOS runners never run this repo's jobs.
+// Upstream's Blacksmith runners never run this repo's jobs.
 for (const file of workflowFiles()) {
   const text = NodeFS.readFileSync(file, "utf8");
   if (rewriteRunners(text) !== text) {
     failures.push(
-      `${NodePath.relative(ROOT, file)}: upstream runner label; run node fork/runners.ts`,
+      `${NodePath.relative(ROOT, file)}: Blacksmith runner label; run node fork/runners.ts`,
     );
   }
 }

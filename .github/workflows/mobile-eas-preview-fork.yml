@@ -398,7 +398,7 @@ jobs:
     name: iOS preview client
     needs: [request, preview]
     if: needs.preview.outputs.ios_build == 'true'
-    runs-on: not3-macos-arm64
+    runs-on: macos-26
     timeout-minutes: 60
     environment:
       name: mobile-preview-fork

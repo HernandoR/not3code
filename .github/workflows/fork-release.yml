@@ -121,7 +121,7 @@ jobs:
       matrix:
         include:
           - label: macOS arm64
-            runner: not3-macos-arm64
+            runner: macos-26
             platform: mac
             target: dmg
             arch: arm64
