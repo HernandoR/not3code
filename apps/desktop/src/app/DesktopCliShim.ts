@@ -1,3 +1,5 @@
+// FORK(brand): the CLI executable and command are `not3` (CLI_COMMAND_NAME), not upstream's `t3`.
+import { CLI_COMMAND_NAME } from "@t3tools/shared/cliRelease";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -141,7 +143,7 @@ export const launcherPath = (environment: DesktopEnvironment.DesktopEnvironment[
   environment.path.join(
     environment.baseDir,
     "bin",
-    environment.platform === "win32" ? "t3.cmd" : "t3",
+    environment.platform === "win32" ? `${CLI_COMMAND_NAME}.cmd` : CLI_COMMAND_NAME,
   );
 
 export const install = Effect.gen(function* () {

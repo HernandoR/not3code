@@ -23,7 +23,6 @@ const HOOKS: Readonly<Record<string, number>> = {
   "apps/web/tsconfig.json": 1,
   "apps/server/vite.config.ts": 2,
   "apps/desktop/vite.config.ts": 4,
-  "scripts/build-desktop-artifact.ts": 9,
   "apps/web/src/components/T3Wordmark.tsx": 1,
   "apps/mobile/src/components/T3Wordmark.tsx": 1,
   // brand: update source, link scheme, Electron profile
@@ -36,6 +35,31 @@ const HOOKS: Readonly<Record<string, number>> = {
   "apps/desktop/src/app/DesktopUserData.ts": 1,
   "apps/desktop/src/app/DesktopEarlyElectronStartup.ts": 1,
   "apps/desktop/src/app/DesktopEnvironment.ts": 1,
+  // brand: release links, primary color
+  "apps/web/src/components/desktopUpdate.logic.ts": 1,
+  "apps/desktop/src/app/DesktopStartupRecovery.ts": 1,
+  "apps/web/src/branding.ts": 1,
+  "apps/web/src/lib/bootError.ts": 1,
+  "apps/web/src/index.css": 1,
+  // brand: other projects' names ("T3 Chat" theme)
+  "packages/shared/src/themePalettes.ts": 1,
+  // brand: the CLI executable and command are `not3` (CLI_COMMAND_NAME in cliRelease.ts)
+  "packages/ssh/src/tunnel.ts": 1,
+  "apps/server/src/binCli.ts": 1,
+  "apps/server/src/serviceLauncher.ts": 1,
+  "apps/server/src/cloud/pinnedRuntime.ts": 1,
+  "apps/server/src/cloud/serviceLauncherClient.ts": 1,
+  "apps/server/src/cli/install.ts": 1,
+  "apps/server/src/cli/update.ts": 1,
+  "apps/server/src/cli/invocation.ts": 1,
+  "apps/desktop/src/app/DesktopCliCommand.ts": 1,
+  "apps/desktop/src/app/DesktopCliShim.ts": 1,
+  "apps/desktop/src/backend/DesktopBackendConfiguration.ts": 1,
+  "apps/desktop/src/wsl/DesktopWslEnvironment.ts": 1,
+  "scripts/build-cli-archive.ts": 1,
+  "scripts/build-desktop-artifact.ts": 10,
+  "scripts/smoke-cli-archive.ts": 1,
+  ".github/workflows/release-desktop.yml": 1,
   // locales
   "apps/web/src/i18n/locales.ts": 1,
   "apps/mobile/src/i18n/locales.ts": 1,
@@ -44,8 +68,26 @@ const HOOKS: Readonly<Record<string, number>> = {
   "packages/shared/src/providerAuthReturnUrl.test.ts": 1,
   "apps/desktop/src/app/DesktopClerk.test.ts": 1,
   "apps/desktop/src/app/DesktopUserData.test.ts": 1,
-  "scripts/build-desktop-artifact.test.ts": 3,
+  "scripts/build-desktop-artifact.test.ts": 4,
+  // tests for the `not3` executable name
+  "apps/desktop/src/app/DesktopCliCommand.test.ts": 1,
+  "apps/desktop/src/backend/DesktopBackendConfiguration.test.ts": 1,
+  "apps/desktop/src/wsl/DesktopWslEnvironment.test.ts": 1,
+  "apps/server/src/cli/install.test.ts": 1,
+  "apps/server/src/cli/invocation.test.ts": 1,
+  "apps/server/src/cli/pair.test.ts": 1,
+  "apps/server/src/cli/uninstall.test.ts": 1,
+  "apps/server/src/cli/up.test.ts": 1,
+  "apps/server/src/cli/update.test.ts": 1,
+  "apps/server/src/cloud/bootService.test.ts": 1,
+  "apps/server/src/cloud/pinnedRuntime.test.ts": 1,
+  "apps/server/src/cloud/selfUpdate.test.ts": 1,
+  "apps/server/src/cloud/serviceLauncherClient.test.ts": 1,
+  "apps/server/src/serviceLauncher.test.ts": 1,
+  "packages/ssh/src/launcherTestHarness.ts": 1,
+  "packages/ssh/src/tunnel.test.ts": 1,
   "apps/web/src/i18n/locales.test.ts": 1,
+  "apps/web/src/components/desktopUpdate.logic.test.ts": 1,
 };
 
 /** Facts a hook count alone cannot show. Each is [file, must-include, must-not-include?]. */
@@ -59,6 +101,9 @@ const ASSERTIONS: ReadonlyArray<readonly [string, string, string?]> = [
   ["apps/desktop/package.json", '"productName": "Not3 Code (Beta)"'],
   ["README.md", "unofficial community fork"],
   ["packages/shared/src/cliRelease.ts", 'const CLI_RELEASE_REPOSITORY = "HernandoR/not3code";'],
+  ["packages/shared/src/cliRelease.ts", 'export const CLI_COMMAND_NAME = "not3";'],
+  // The standalone service launcher cannot import CLI_COMMAND_NAME; it must match it.
+  ["apps/server/src/serviceLauncher.ts", '"not3.exe" : "not3"'],
   ["apps/desktop/src/electron/ElectronProtocol.ts", 'DESKTOP_PRODUCTION_SCHEME = "not3code";'],
   ["apps/server/src/httpCors.ts", '"not3code://app"'],
   // Runtime ids must match the installer's (scripts/lib/fork/brand.ts appId / linuxDesktopName).
