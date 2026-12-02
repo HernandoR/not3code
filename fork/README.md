@@ -68,7 +68,8 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
   (`GITHUB_REPOSITORY`), so fork CI builds update from the fork.
 - Release links (update toasts, release notes, startup recovery, "Download" buttons) open the
   fork's GitHub releases: `desktopUpdate.logic.ts`, `DesktopStartupRecovery.ts`, `branding.ts`,
-  `bootError.ts`, all through `CLI_RELEASES_PAGE_URL`.
+  `bootError.ts`, all through `CLI_RELEASES_PAGE_URL` (the boot error page spells the URL out: it
+  runs before any shared chunk loads, so it cannot import it; the guard checks the copy).
 - `apps/web/src/index.css`: the stock theme's primary is the fork's purple (`#7e22ce` light,
   `#b27ae2` dark). Named themes keep their own colors.
 - Other projects' names: the "T3 Chat" theme is called "Blossom" (`packages/shared/src/themePalettes.ts`;

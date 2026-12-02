@@ -18,6 +18,10 @@ import * as DesktopLifecycle from "./DesktopLifecycle.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
 import * as DesktopState from "./DesktopState.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
+// FORK(brand): app links use the fork's scheme, not upstream's `t3code`.
+import { getDesktopScheme } from "../electron/ElectronProtocol.ts";
+
+const APP_LINK_SCHEME = getDesktopScheme(false);
 
 function layerElectronApp(
   appListeners: Map<string, (...args: readonly unknown[]) => void>,
@@ -264,8 +268,8 @@ describe("DesktopLifecycle", () => {
         Effect.provideService(HostProcess.Arguments, [
           "/opt/T3 Code/t3code",
           "--no-sandbox",
-          "T3CODE://pair?token=spent",
-          "t3code://new?prompt=hello",
+          `${APP_LINK_SCHEME.toUpperCase()}://pair?token=spent`,
+          `${APP_LINK_SCHEME}://new?prompt=hello`,
         ]),
       );
 
