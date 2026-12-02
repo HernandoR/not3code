@@ -235,6 +235,10 @@ jobs:
           fi
           sha256sum "${archives[@]}" > SHA256SUMS
 
+      # The fork's install.sh/install.ps1, served from releases/latest/download (CLI_INSTALL_SCRIPT_URL).
+      - name: Write CLI installers
+        run: node scripts/fork-build-installers.ts release-assets
+
       # Upstream's merge requires arm64 and x64 manifests for both macOS and Windows. With macOS
       # arm64 only, electron-builder's `<channel>-mac.yml` already is the feed, so only Windows
       # pairs are merged, with upstream's two-file merge tool.
@@ -287,5 +291,7 @@ jobs:
             release-assets/*.yml
             release-assets/*.tar.gz
             release-assets/SHA256SUMS
+            release-assets/install.sh
+            release-assets/install.ps1
           fail_on_unmatched_files: true
           token: ${{ github.token }}

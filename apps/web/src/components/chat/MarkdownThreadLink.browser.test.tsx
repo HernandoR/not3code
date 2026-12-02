@@ -306,8 +306,9 @@ it("keeps a linked environment thread label when copying a table", async () => {
   );
   const table = screen.container.querySelector("table")!;
   expect(serializeTableElementToCsv(table)).toBe("Thread,Status\nLinked thread,ready");
+  // FORK(no-upstream): the fork copies in-app thread links, not hosted-app URLs.
   expect(serializeTableElementToMarkdown(table)).toBe(
-    "| Thread | Status |\n| --- | --- |\n| [Linked thread](https://app.t3.codes/threads/linked-vm/there) | ready |",
+    "| Thread | Status |\n| --- | --- |\n| [Linked thread](t3-thread://v2/linked-vm/there) | ready |",
   );
   expect(serializeTableElementToHtml(table)).toContain(">Linked thread</td>");
 });
