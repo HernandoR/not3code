@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Fork-owned: fails when an upstream merge undid the fork (lost hook, removed path back, upload host,
-// live upstream source).
+// live upstream source, upstream runner label).
 // HOOKS counts the `FORK(<kind>)` comments each upstream file must keep; update it with the hook.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+
+import { rewriteRunners, workflowFiles } from "./runners.ts";
 
 const ROOT = NodePath.resolve(import.meta.dirname, "..");
 
@@ -215,6 +217,16 @@ for (const file of SCANNED_DIRS.flatMap(walk)) {
   for (const source of UPSTREAM_FETCHES) {
     if (UPSTREAM_FETCH_ALLOWED.get(file) === source) continue;
     if (text.includes(source)) failures.push(`${file}: points at upstream ${source}`);
+  }
+}
+
+// Upstream's Blacksmith and GitHub-hosted macOS runners never run this repo's jobs.
+for (const file of workflowFiles()) {
+  const text = NodeFS.readFileSync(file, "utf8");
+  if (rewriteRunners(text) !== text) {
+    failures.push(
+      `${NodePath.relative(ROOT, file)}: upstream runner label; run node fork/runners.ts`,
+    );
   }
 }
 
