@@ -13,6 +13,7 @@ mostly conflict-free, and when a conflict does happen it is small and easy to fi
 | `scripts/fork-export-icons.ts`       | Draws the fork's icons (PNG/ICO) and DMG art over upstream's, at the same paths and sizes. The sync script re-runs it.                                             |
 | `scripts/lib/fork/offline.ts`        | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                               |
 | `scripts/fork-build-installers.ts`   | Writes the fork's `install.sh` / `install.ps1` from upstream's at release time (`not3`, `~/.not3`, the fork's releases).                                           |
+| `fork/runners.ts`                    | Moves every workflow job off Blacksmith onto GitHub-hosted runners (macOS jobs: `macos-26`). Sync re-runs it.                                                      |
 | `fork/removed-paths.txt`             | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
 | `fork/check.ts`                      | Guard: hook counts, key facts, removed paths, no upload hosts, no live upstream fetches. CI runs it (`.github/workflows/fork-guard.yml`).                          |
 | `fork/sync-upstream.sh`              | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
@@ -106,6 +107,12 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
 **locales**: `apps/web/src/i18n/locales.ts`, `apps/mobile/src/i18n/locales.ts` and
 `apps/desktop/src/i18n/messages.ts` offer English and Simplified Chinese only. The other catalogs
 stay in the tree untouched, so translation updates merge cleanly.
+
+## CI runners
+
+The fork uses only GitHub's infrastructure. Upstream's workflows ask for Blacksmith runners, which
+never pick up this repository's jobs; `fork/runners.ts` maps them to GitHub-hosted ones (Linux,
+Windows, and `macos-26` for macOS jobs).
 
 ## Releasing
 

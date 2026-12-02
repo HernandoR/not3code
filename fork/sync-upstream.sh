@@ -7,6 +7,7 @@
 #   - README.md                                               -> ours (the fork's README)
 #   - pnpm-lock.yaml                                          -> theirs, then regenerated
 #   - icons and DMG art (assets/, apps/web/public/, dmg/)     -> theirs, then redrawn
+#   - .github files without FORK hooks                        -> theirs, then runners rewritten
 # Anything else that conflicts is a real FORK hook clash: fix it by hand, keep the FORK(...) comment,
 # then `git commit` and `node fork/check.ts`.
 set -euo pipefail
@@ -35,6 +36,12 @@ else
   while read -r path; do
     git checkout --theirs -- "$path" && git add -- "$path"
   done < <(git diff --name-only --diff-filter=U -- assets apps/web/public apps/desktop/resources/dmg)
+  # A workflow with no FORK hooks differs from upstream only by runner labels: take upstream's,
+  # and the rewrite below puts the fork's runners back.
+  while read -r path; do
+    git show ":2:$path" | grep -q 'FORK(' && continue
+    git checkout --theirs -- "$path" && node fork/runners.ts >/dev/null && git add -- "$path"
+  done < <(git diff --name-only --diff-filter=U -- .github)
   if git ls-files -u | grep -q .; then
     echo "Conflicts left for you (FORK hooks that upstream touched):" >&2
     git diff --name-only --diff-filter=U >&2
@@ -48,6 +55,13 @@ node scripts/fork-export-icons.ts
 if [[ -n $(git status --porcelain -- assets apps/web/public apps/desktop/resources/dmg) ]]; then
   git add -- assets apps/web/public apps/desktop/resources/dmg
   git commit -m "chore(fork): redraw icons after upstream sync"
+fi
+
+# Upstream may have added jobs on Blacksmith runners: move them to GitHub-hosted ones.
+node fork/runners.ts
+if [[ -n $(git status --porcelain -- .github) ]]; then
+  git add -- .github
+  git commit -m "ci(fork): move upstream's new jobs to the fork's runners"
 fi
 
 # A clean merge can still lose a hook (upstream rewrote the hunk) or bring a removed path back.
