@@ -59,7 +59,12 @@ const HOOKS: Readonly<Record<string, number>> = {
   "scripts/build-cli-archive.ts": 1,
   "scripts/build-desktop-artifact.ts": 10,
   "scripts/smoke-cli-archive.ts": 1,
+  "scripts/release-smoke.ts": 2,
+  "apps/web/src/components/mcp/mcpApps.ts": 1,
   ".github/workflows/release-desktop.yml": 1,
+  // ci: GitHub-hosted runners instead of Blacksmith
+  ".github/workflows/ci.yml": 1,
+  ".github/workflows/mobile-fingerprint-check.yml": 1,
   // locales
   "apps/web/src/i18n/locales.ts": 1,
   "apps/mobile/src/i18n/locales.ts": 1,
@@ -88,6 +93,19 @@ const HOOKS: Readonly<Record<string, number>> = {
   "packages/ssh/src/tunnel.test.ts": 1,
   "apps/web/src/i18n/locales.test.ts": 1,
   "apps/web/src/components/desktopUpdate.logic.test.ts": 1,
+  "apps/desktop/src/app/DesktopAppIdentity.test.ts": 1,
+  "apps/desktop/src/app/DesktopLifecycle.test.ts": 1,
+  "apps/desktop/src/app/DesktopLinuxUrlHandler.test.ts": 1,
+  "apps/desktop/src/app/DesktopPreReadyPlatform.test.ts": 1,
+  "apps/mobile/src/features/settings/environment-maintenance.test.ts": 1,
+  "apps/server/src/auth/EnvironmentAuth.test.ts": 1,
+  "apps/server/src/cloud/CliTokenManager.test.ts": 1,
+  "apps/server/src/cloud/CloudLink.lifecycle.test.ts": 1,
+  // tests moved off locales the fork does not ship
+  "apps/mobile/src/features/threads/customSnoozeDate.test.ts": 1,
+  "apps/web/src/components/chat/TerminalContextInlineChip.browser.test.tsx": 1,
+  "apps/web/src/components/pullRequest/PullRequestLinkPreview.browser.test.tsx": 1,
+  "apps/web/src/lib/resourceTelemetryState.browser.test.tsx": 1,
 };
 
 /** Facts a hook count alone cannot show. Each is [file, must-include, must-not-include?]. */
@@ -102,6 +120,8 @@ const ASSERTIONS: ReadonlyArray<readonly [string, string, string?]> = [
   ["README.md", "unofficial community fork"],
   ["packages/shared/src/cliRelease.ts", 'const CLI_RELEASE_REPOSITORY = "HernandoR/not3code";'],
   ["packages/shared/src/cliRelease.ts", 'export const CLI_COMMAND_NAME = "not3";'],
+  // The boot error page cannot import cliRelease (no runtime imports before the app loads).
+  ["apps/web/src/lib/bootError.ts", '"https://github.com/HernandoR/not3code/releases/latest"'],
   // The standalone service launcher cannot import CLI_COMMAND_NAME; it must match it.
   ["apps/server/src/serviceLauncher.ts", '"not3.exe" : "not3"'],
   ["apps/desktop/src/electron/ElectronProtocol.ts", 'DESKTOP_PRODUCTION_SCHEME = "not3code";'],
@@ -109,6 +129,13 @@ const ASSERTIONS: ReadonlyArray<readonly [string, string, string?]> = [
   // Runtime ids must match the installer's (scripts/lib/fork/brand.ts appId / linuxDesktopName).
   ["apps/desktop/src/app/DesktopEnvironment.ts", '"io.github.hernandor.not3code"'],
   ["apps/desktop/src/app/DesktopEarlyElectronStartup.ts", '"io.github.hernandor.Not3Code.desktop"'],
+  // The fork has no Blacksmith runners: jobs on its labels queue forever.
+  [".github/workflows/ci.yml", "runs-on: ubuntu-24.04", "runs-on: blacksmith"],
+  [
+    ".github/workflows/mobile-fingerprint-check.yml",
+    "runs-on: ubuntu-24.04",
+    "runs-on: blacksmith",
+  ],
   // Icons and DMG art come from scripts/fork-export-icons.ts; rerun it when this fails.
   ["apps/desktop/resources/dmg/dmg-background-latest.svg", "Not3 Code", "M33.4509"],
 ];

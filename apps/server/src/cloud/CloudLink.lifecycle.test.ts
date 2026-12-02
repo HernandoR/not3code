@@ -14,6 +14,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse, HttpServer, type HttpClientRequest } from "effect/http";
 import { RELAY_LINK_PROOF_TYP, signRelayJwt, verifyRelayJwt } from "@t3tools/shared/relayJwt";
 import * as NetAddress from "effect/net/NetAddress";
+import { vi } from "vite-plus/test";
 
 import { EnvironmentId } from "@t3tools/contracts";
 import * as EnvironmentKeys from "./environmentKeys.ts";
@@ -53,6 +54,12 @@ import { managedTunnelStartupAction } from "./managedTunnelStartup.ts";
 import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
+
+// FORK(no-relay): the fork pins the relay URL config to fail; read T3CODE_RELAY_URL as upstream does.
+vi.mock("./publicConfig.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./publicConfig.ts")>();
+  return { ...actual, relayUrlConfig: actual.makeRelayUrlConfig() };
+});
 
 const storeFailure = (tag: "AlreadyExists" | "PermissionDenied") =>
   new ServerSecretStore.SecretStorePersistError({

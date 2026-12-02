@@ -154,7 +154,8 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         const userDataPath = yield* identity.resolveUserDataPath;
 
-        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3code-v2");
+        // FORK(brand): the fork's Electron profile folder is not3code.
+        assert.equal(userDataPath, "/Users/alice/Library/Application Support/not3code");
       }),
       { legacyPathExists: true },
     ),
