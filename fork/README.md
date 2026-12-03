@@ -6,18 +6,19 @@ mostly conflict-free, and when a conflict does happen it is small and easy to fi
 
 ## Layout
 
-| Path                                 | What it is                                                                                                                                                         |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `scripts/lib/fork/brand.ts`          | The fork's name, link scheme, data folder and URLs, plus `rebrandText` / `rehomeText` / `rebrandDeep`. To rename the fork, edit this file.                         |
-| `scripts/lib/fork/vite-rebrand.ts`   | Build plugin for the web, desktop and server bundles: rewrites "T3 Code" and `~/.t3`, and re-keys translations to match. Upstream's source stays untouched in git. |
-| `scripts/fork-export-icons.ts`       | Draws the fork's icons (PNG/ICO) and DMG art over upstream's, at the same paths and sizes. The sync script re-runs it.                                             |
-| `scripts/lib/fork/offline.ts`        | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                               |
-| `fork/removed-paths.txt`             | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
-| `fork/check.ts`                      | Guard: hook counts, key facts, removed paths, no upload hosts. CI runs it (`.github/workflows/fork-guard.yml`).                                                    |
-| `fork/sync-upstream.sh`              | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
-| `.github/workflows/fork-release.yml` | Tag `v*` → desktop apps and CLI archives (macOS arm64, Linux and Windows arm64 + x64) → GitHub Release on the fork.                                                |
-| `fork/assets/`                       | The fork's own logo.                                                                                                                                               |
-| `apps/server/src/fork/`              | Fork-owned server code (the no-op analytics layer).                                                                                                                |
+| Path                                       | What it is                                                                                                                                                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `scripts/lib/fork/brand.ts`                | The fork's name, link scheme, data folder and URLs, plus `rebrandText` / `rehomeText` / `rebrandDeep`. To rename the fork, edit this file.                         |
+| `scripts/lib/fork/vite-rebrand.ts`         | Build plugin for the web, desktop and server bundles: rewrites "T3 Code" and `~/.t3`, and re-keys translations to match. Upstream's source stays untouched in git. |
+| `scripts/fork-export-icons.ts`             | Draws the fork's icons (PNG/ICO) and DMG art over upstream's, at the same paths and sizes. The sync script re-runs it.                                             |
+| `scripts/lib/fork/offline.ts`              | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                               |
+| `fork/removed-paths.txt`                   | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
+| `fork/check.ts`                            | Guard: hook counts, key facts, removed paths, no upload hosts. CI runs it (`.github/workflows/fork-guard.yml`).                                                    |
+| `fork/sync-upstream.sh`                    | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
+| `.github/workflows/fork-release.yml`       | Tag `v*` → desktop apps and CLI archives (macOS arm64, Linux and Windows arm64 + x64) → GitHub Release on the fork.                                                |
+| `.github/workflows/fork-release-retry.yml` | Re-runs a Fork release's macOS build when GitHub cancelled it for lack of a runner (up to three times).                                                            |
+| `fork/assets/`                             | The fork's own logo.                                                                                                                                               |
+| `apps/server/src/fork/`                    | Fork-owned server code (the no-op analytics layer).                                                                                                                |
 
 ## Hooks into upstream files
 
@@ -95,6 +96,12 @@ stay in the tree untouched, so translation updates merge cleanly.
 (`ubuntu-24.04`, `macos-26`). Upstream's Blacksmith labels have no runners here, so a job on one
 queues forever; the guard fails if a merge brings one back. Job timeouts are raised for the smaller
 runners. Upstream's other Blacksmith workflows (mobile builds, upstream releases) do not run in the fork.
+
+**release gate**: a release the owner did not start (a tag push, dispatch or re-run by someone
+else) waits for approval in the `macos-self-hosted` environment, whose required reviewer is the
+owner. GitHub sometimes finds no `macos-26` runner and cancels the macOS build ("not acquired by
+Runner"); `.github/workflows/fork-release-retry.yml` re-runs those jobs up to three times. It
+reacts only to that cancellation, not to build failures.
 
 ## Releasing
 

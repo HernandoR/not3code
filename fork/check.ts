@@ -136,6 +136,8 @@ const ASSERTIONS: ReadonlyArray<readonly [string, string, string?]> = [
     "runs-on: ubuntu-24.04",
     "runs-on: blacksmith",
   ],
+  // A release the owner did not start waits for the owner's approval.
+  [".github/workflows/fork-release.yml", "&& 'macos-self-hosted' || '' }}"],
   // Icons and DMG art come from scripts/fork-export-icons.ts; rerun it when this fails.
   ["apps/desktop/resources/dmg/dmg-background-latest.svg", "Not3 Code", "M33.4509"],
 ];
