@@ -6,18 +6,19 @@ mostly conflict-free, and when a conflict does happen it is small and easy to fi
 
 ## Layout
 
-| Path                                 | What it is                                                                                                                                                         |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `scripts/lib/fork/brand.ts`          | The fork's name, link scheme, data folder and URLs, plus `rebrandText` / `rehomeText` / `rebrandDeep`. To rename the fork, edit this file.                         |
-| `scripts/lib/fork/vite-rebrand.ts`   | Build plugin for the web, desktop and server bundles: rewrites "T3 Code" and `~/.t3`, and re-keys translations to match. Upstream's source stays untouched in git. |
-| `scripts/fork-export-icons.ts`       | Draws the fork's icons (PNG/ICO) and DMG art over upstream's, at the same paths and sizes. The sync script re-runs it.                                             |
-| `scripts/lib/fork/offline.ts`        | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                               |
-| `fork/removed-paths.txt`             | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
-| `fork/check.ts`                      | Guard: hook counts, key facts, removed paths, no upload hosts. CI runs it (`.github/workflows/fork-guard.yml`).                                                    |
-| `fork/sync-upstream.sh`              | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
-| `.github/workflows/fork-release.yml` | Tag `v*` → desktop apps and CLI archives (macOS arm64, Linux and Windows arm64 + x64) → GitHub Release on the fork.                                                |
-| `fork/assets/`                       | The fork's own logo.                                                                                                                                               |
-| `apps/server/src/fork/`              | Fork-owned server code (the no-op analytics layer).                                                                                                                |
+| Path                                       | What it is                                                                                                                                                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `scripts/lib/fork/brand.ts`                | The fork's name, link scheme, data folder and URLs, plus `rebrandText` / `rehomeText` / `rebrandDeep`. To rename the fork, edit this file.                         |
+| `scripts/lib/fork/vite-rebrand.ts`         | Build plugin for the web, desktop and server bundles: rewrites "T3 Code" and `~/.t3`, and re-keys translations to match. Upstream's source stays untouched in git. |
+| `scripts/fork-export-icons.ts`             | Draws the fork's icons (PNG/ICO) and DMG art over upstream's, at the same paths and sizes. The sync script re-runs it.                                             |
+| `scripts/lib/fork/offline.ts`              | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                               |
+| `fork/removed-paths.txt`                   | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
+| `fork/check.ts`                            | Guard: hook counts, key facts, removed paths, no upload hosts. CI runs it (`.github/workflows/fork-guard.yml`).                                                    |
+| `fork/sync-upstream.sh`                    | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
+| `.github/workflows/fork-release.yml`       | Tag `v*` → desktop apps and CLI archives (macOS arm64, Linux and Windows arm64 + x64) → GitHub Release on the fork.                                                |
+| `.github/workflows/fork-release-retry.yml` | Re-runs a Fork release's macOS build when GitHub cancelled it for lack of a runner (up to three times).                                                            |
+| `fork/assets/`                             | The fork's own logo.                                                                                                                                               |
+| `apps/server/src/fork/`                    | Fork-owned server code (the no-op analytics layer).                                                                                                                |
 
 ## Hooks into upstream files
 
@@ -96,19 +97,18 @@ stay in the tree untouched, so translation updates merge cleanly.
 queues forever; the guard fails if a merge brings one back. Job timeouts are raised for the smaller
 runners. Upstream's other Blacksmith workflows (mobile builds, upstream releases) do not run in the fork.
 
-**release runner**: the macOS release build runs on the owner's self-hosted Mac, a Tart VM
-(`[self-hosted, macOS, ARM64, tart]`, passed to `release-desktop.yml` as a JSON list that it
-parses). A release the owner did not start (a push or re-run by someone else) waits for approval in
-the `macos-self-hosted` environment, whose required reviewer is the owner. The VM needs a full
-Xcode, not just the Command Line Tools.
+**release gate**: a release the owner did not start (a tag push, dispatch or re-run by someone
+else) waits for approval in the `macos-self-hosted` environment, whose required reviewer is the
+owner. GitHub sometimes finds no `macos-26` runner and cancels the macOS build ("not acquired by
+Runner"); `.github/workflows/fork-release-retry.yml` re-runs those jobs up to three times. It
+reacts only to that cancellation, not to build failures.
 
 ## Releasing
 
 Push a tag: `git tag v0.1.0 && git push origin v0.1.0` (or run **Fork release** by hand with a
 version). The workflow runs the guard, builds the JS bundle once, then calls upstream's own
 per-target job (`release-desktop.yml`) for macOS on Apple Silicon (arm64 only: there is no
-Intel Mac build, on the self-hosted Mac) and for Linux and Windows on arm64 and x64, on
-GitHub-hosted runners. Upstream's
+Intel Mac build) and for Linux and Windows on arm64 and x64, on GitHub-hosted runners. Upstream's
 manifest merge needs both macOS architectures, so the workflow merges only the Windows pair. It publishes installers, updater manifests and CLI archives with
 `SHA256SUMS`. Builds are unsigned unless you add upstream's signing secrets (`CSC_LINK`, Apple
 API keys, Azure Trusted Signing) to the fork. A version with a suffix (`v0.1.0-beta.1`) is a

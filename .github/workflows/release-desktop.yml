@@ -130,8 +130,7 @@ permissions:
 jobs:
   build:
     name: Build ${{ inputs.label }}
-    # FORK(ci): a runner given as a JSON label list (the fork's self-hosted Mac) is parsed.
-    runs-on: ${{ startsWith(inputs.runner, '[') && fromJSON(inputs.runner) || inputs.runner }}
+    runs-on: ${{ inputs.runner }}
     # Windows waits for the Linux CLI archive inside its own budget (see
     # "Wait for Linux CLI archive"), so it gets that wait on top of the usual 30.
     timeout-minutes: ${{ inputs.platform == 'win' && 70 || 30 }}
