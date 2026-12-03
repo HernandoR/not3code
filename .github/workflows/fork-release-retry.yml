@@ -1,0 +1,58 @@
+# Fork-owned. GitHub sometimes finds no macOS runner for a Fork release and cancels that job
+# ("not acquired by Runner"). This re-runs the run's failed jobs, up to three times, only while a
+# macOS job ended that way: build failures and manual cancels are left alone.
+name: Fork release retry
+
+on:
+  workflow_run:
+    workflows: ["Fork release"]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    name: Retry jobs left without a runner
+    if: >-
+      github.repository != 'pingdotgg/t3code'
+      && contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-24.04
+    # Each retry waits in the macOS queue again, then builds for up to 30 minutes.
+    timeout-minutes: 300
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Re-run jobs GitHub found no runner for
+        run: |
+          set -euo pipefail
+          starved() {
+            local jobs job messages
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "cancelled" and (.name | startswith("Desktop macOS"))) | .id')
+            for job in $jobs; do
+              messages=$(gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message')
+              [[ $messages == *"not acquired by Runner"* ]] && return 0
+            done
+            return 1
+          }
+          for attempt in 1 2 3; do
+            if ! starved; then
+              echo "No macOS job was left without a runner; nothing to retry."
+              exit 0
+            fi
+            echo "Retry $attempt of 3: re-running the jobs GitHub found no runner for."
+            gh run rerun "$RUN_ID" --failed
+            sleep 15
+            if gh run watch "$RUN_ID" --interval 60 --exit-status > /dev/null; then
+              echo "The release run passed."
+              exit 0
+            fi
+          done
+          if starved; then
+            echo "::error::GitHub found no macOS runner after 3 retries. Re-run the failed jobs later."
+            exit 1
+          fi

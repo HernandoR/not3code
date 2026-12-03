@@ -27,6 +27,8 @@ concurrency:
   group: mobile-fingerprint-check-${{ github.event.action == 'edited' && !github.event.changes.base && format('edit-{0}', github.run_id) || github.event.pull_request.number }}
   cancel-in-progress: true
 
+# FORK(ci): GitHub-hosted runners. Upstream's Blacksmith labels have no runners
+# in the fork, so its jobs queued forever.
 jobs:
   fingerprint:
     name: Native fingerprint diff
