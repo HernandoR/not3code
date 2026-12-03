@@ -13,10 +13,8 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# FORK(ci): GitHub-hosted Linux runners. Upstream's Blacksmith labels have no runners
+# FORK(ci): GitHub-hosted runners. Upstream's Blacksmith labels have no runners
 # in the fork, so its jobs queued forever. Timeouts are raised for the smaller runners.
-# macOS runs on the owner's self-hosted Mac. A run the owner did not start waits for
-# approval in the `macos-self-hosted` environment (required reviewer: the owner).
 jobs:
   # Skips jobs a pull request cannot affect: a web change does not run the
   # server shards, a server change does not run the mobile tests, and the macOS
@@ -608,15 +606,7 @@ jobs:
     name: Mobile Native Static Analysis
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.mobile_native != 'false' }}
-    runs-on: [self-hosted, macOS, ARM64, tart]
-    # Gate first, '' second: `x && '' || env` always yields env, since '' is falsy.
-    # Runs on the owner's own pull requests (same repo) and pushes skip approval.
-    environment: >-
-      ${{ !(github.triggering_actor == github.repository_owner && (github.event_name == 'pull_request'
-      && github.event.pull_request.user.login == github.repository_owner
-      && github.event.pull_request.head.repo.full_name == github.repository
-      || github.event_name != 'pull_request' && github.actor == github.repository_owner))
-      && 'macos-self-hosted' || '' }}
+    runs-on: macos-26
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -635,18 +625,6 @@ jobs:
           run-install: |
             args:
               - --filter=@t3tools/scripts...
-
-      # FORK(ci): the self-hosted runner's service PATH has no Homebrew.
-      - name: Put Homebrew on PATH
-        run: |
-          for prefix in /opt/homebrew /usr/local; do
-            if [ -x "$prefix/bin/brew" ]; then
-              echo "$prefix/bin" >> "$GITHUB_PATH"
-              exit 0
-            fi
-          done
-          echo "::error::Homebrew is not installed on this runner."
-          exit 1
 
       - name: Install mobile native static analysis tools
         run: brew bundle install --file apps/mobile/Brewfile
