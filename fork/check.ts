@@ -61,9 +61,9 @@ const HOOKS: Readonly<Record<string, number>> = {
   "scripts/smoke-cli-archive.ts": 1,
   "scripts/release-smoke.ts": 2,
   "apps/web/src/components/mcp/mcpApps.ts": 1,
-  ".github/workflows/release-desktop.yml": 1,
+  ".github/workflows/release-desktop.yml": 2,
   // ci: GitHub-hosted runners instead of Blacksmith
-  ".github/workflows/ci.yml": 1,
+  ".github/workflows/ci.yml": 2,
   ".github/workflows/mobile-fingerprint-check.yml": 1,
   // locales
   "apps/web/src/i18n/locales.ts": 1,
@@ -137,8 +137,8 @@ const ASSERTIONS: ReadonlyArray<readonly [string, string, string?]> = [
     "runs-on: blacksmith",
   ],
   // macOS jobs run on the owner's self-hosted Mac; runs the owner did not start need approval.
-  [".github/workflows/ci.yml", "|| 'macos-self-hosted' }}"],
-  [".github/workflows/fork-release.yml", "|| 'macos-self-hosted' }}"],
+  [".github/workflows/ci.yml", "&& 'macos-self-hosted' || '' }}"],
+  [".github/workflows/fork-release.yml", "&& 'macos-self-hosted' || '' }}"],
   // Icons and DMG art come from scripts/fork-export-icons.ts; rerun it when this fails.
   ["apps/desktop/resources/dmg/dmg-background-latest.svg", "Not3 Code", "M33.4509"],
 ];

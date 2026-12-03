@@ -93,8 +93,9 @@ stay in the tree untouched, so translation updates merge cleanly.
 
 **ci**: `.github/workflows/ci.yml` and `mobile-fingerprint-check.yml` run on GitHub-hosted Linux
 runners (`ubuntu-24.04`). macOS jobs (the native mobile lint and the macOS release build) run on the
-owner's self-hosted Mac (`runs-on: self-hosted`). A run the owner did not start, push and trigger
-both, waits for approval in the `macos-self-hosted` environment, whose required reviewer is the owner.
+owner's self-hosted Mac, a Tart VM (`runs-on: [self-hosted, macOS, ARM64, tart]`; the release
+passes it to `release-desktop.yml` as a JSON list, which that workflow parses). A run the owner did not start (a push or re-run by someone else, or a pull request
+not opened by the owner from this repository) waits for approval in the `macos-self-hosted` environment, whose required reviewer is the owner.
 The repository is public, so keep that environment's reviewer rule: without it, anyone's pull
 request would run on the Mac. Upstream's Blacksmith labels have no runners here, so a job on one
 queues forever; the guard fails if a merge brings one back. Job timeouts are raised for the smaller

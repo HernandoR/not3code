@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-24.04
     # The macOS build runs on the owner's self-hosted Mac: a release the owner did not start waits
     # here for approval in the `macos-self-hosted` environment (required reviewer: the owner).
-    environment: ${{ (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner) && '' || 'macos-self-hosted' }}
+    environment: ${{ (github.actor != github.repository_owner || github.triggering_actor != github.repository_owner) && 'macos-self-hosted' || '' }}
     timeout-minutes: 15
     outputs:
       version: ${{ steps.meta.outputs.version }}
@@ -125,7 +125,7 @@ jobs:
       matrix:
         include:
           - label: macOS arm64
-            runner: self-hosted
+            runner: '["self-hosted", "macOS", "ARM64", "tart"]'
             platform: mac
             target: dmg
             arch: arm64
