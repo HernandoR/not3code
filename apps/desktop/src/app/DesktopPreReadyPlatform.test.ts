@@ -62,6 +62,11 @@ vi.mock("node:child_process", () => ({
 
 import * as DesktopConfig from "./DesktopConfig.ts";
 import * as DesktopPreReadyPlatform from "./DesktopPreReadyPlatform.ts";
+// FORK(brand): the desktop entry name and link scheme come from the runtime, not upstream's literals.
+import { resolveLinuxDesktopEntryName } from "./DesktopEarlyElectronStartup.ts";
+import { getDesktopScheme } from "../electron/ElectronProtocol.ts";
+
+const DESKTOP_ENTRY_NAME = resolveLinuxDesktopEntryName(false);
 
 describe("DesktopPreReadyPlatform", () => {
   beforeEach(() => {
@@ -134,7 +139,7 @@ describe("DesktopPreReadyPlatform", () => {
     let desktopEntry = previousEntry;
     let iconInstalled = false;
     const iconSource = "/tmp/.mount_T3/resources/app.asar/apps/desktop/prod-resources/icon.png";
-    const iconPath = "/xdg/icons/com.t3tools.T3Code.desktop.png";
+    const iconPath = `/xdg/icons/${DESKTOP_ENTRY_NAME}.png`;
     const iconBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
     readFileSyncMock.mockImplementation((path: string) => {
       if (path === iconSource) return iconBytes;
@@ -144,7 +149,7 @@ describe("DesktopPreReadyPlatform", () => {
       desktopName = name;
     });
     writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
-      if (path === "/xdg/applications/com.t3tools.T3Code.desktop") desktopEntry = String(contents);
+      if (path === `/xdg/applications/${DESKTOP_ENTRY_NAME}`) desktopEntry = String(contents);
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
     });
 
@@ -167,14 +172,14 @@ describe("DesktopPreReadyPlatform", () => {
           ),
         );
         const identity = yield* Effect.promise(() => portalIdentity);
-        assert.equal(identity.desktopName, "com.t3tools.T3Code.desktop");
+        assert.equal(identity.desktopName, DESKTOP_ENTRY_NAME);
         assert.include(identity.desktopEntry ?? "", "Exec=/Applications/current.AppImage %U");
         assert.include(identity.desktopEntry ?? "", "Name=T3 Code (Beta)");
-        assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/t3code;");
         assert.include(
           identity.desktopEntry ?? "",
-          "Icon=/xdg/icons/com.t3tools.T3Code.desktop.png",
+          `MimeType=x-scheme-handler/${getDesktopScheme(false)};`,
         );
+        assert.include(identity.desktopEntry ?? "", `Icon=/xdg/icons/${DESKTOP_ENTRY_NAME}.png`);
         assert.equal(
           copyFileSyncMock.mock.calls.length,
           0,
@@ -193,7 +198,7 @@ describe("DesktopPreReadyPlatform", () => {
     ({ relaunchedByUpdater, restored }) => {
       vi.stubEnv("VITE_DEV_SERVER_URL", "");
       getSwitchValueMock.mockReturnValue("");
-      const entryPath = "/xdg/applications/com.t3tools.T3Code.desktop";
+      const entryPath = `/xdg/applications/${DESKTOP_ENTRY_NAME}`;
       const files = new Map([[entryPath, "Exec=/Applications/T3-Code-0.1.8-x86_64.AppImage %U\n"]]);
       readFileSyncMock.mockImplementation((path: string) => files.get(path) ?? "{}");
       writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
@@ -245,7 +250,7 @@ describe("DesktopPreReadyPlatform", () => {
           ),
         );
         const entry = writeFileSyncMock.mock.calls.find(
-          ([path]) => path === "/xdg/applications/com.t3tools.T3Code.desktop",
+          ([path]) => path === `/xdg/applications/${DESKTOP_ENTRY_NAME}`,
         )?.[1];
         assert.include(entry, 'Exec="/opt/T3 Code/t3code" %U');
       }),

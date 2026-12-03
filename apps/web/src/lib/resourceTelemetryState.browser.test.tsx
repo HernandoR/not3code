@@ -316,7 +316,8 @@ describe("resource monitor retry", () => {
   });
 });
 
-it("shows each group's process count in German", async () => {
+// FORK(locales): the fork ships no German catalog; Chinese has one plural form for both counts.
+it("shows each group's process count in Chinese", async () => {
   using fixture = setup();
   const { groups } = fixture.snapshot;
   const liveTelemetry = Atom.make<AsyncResult.AsyncResult<ResourceTelemetrySnapshot, MonitorError>>(
@@ -330,15 +331,15 @@ it("shows each group's process count in German", async () => {
     }),
   ).pipe(Atom.keepAlive);
   monitor.telemetry.mockImplementation(() => liveTelemetry);
-  const translations = await getTranslationsSnapshot("de");
+  const translations = await getTranslationsSnapshot("zh");
 
   await using screen = await render(
-    <GTProvider locale="de" translations={translations}>
+    <GTProvider locale="zh" translations={translations}>
       <RegistryContext.Provider value={fixture.registry}>
         <ResourceTelemetryDiagnostics environmentId={environmentId} />
       </RegistryContext.Provider>
     </GTProvider>,
   );
-  await expect.element(screen.getByText("3 Prozesse", { exact: true })).toBeVisible();
-  await expect.element(screen.getByText("1 Prozess", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("3 个进程", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("1 个进程", { exact: true })).toBeVisible();
 });

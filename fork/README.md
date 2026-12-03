@@ -6,20 +6,21 @@ mostly conflict-free, and when a conflict does happen it is small and easy to fi
 
 ## Layout
 
-| Path                                 | What it is                                                                                                                                                         |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `scripts/lib/fork/brand.ts`          | The fork's name, link scheme, data folder and URLs, plus `rebrandText` / `rehomeText` / `rebrandDeep`. To rename the fork, edit this file.                         |
-| `scripts/lib/fork/vite-rebrand.ts`   | Build plugin for the web, desktop and server bundles: rewrites "T3 Code" and `~/.t3`, and re-keys translations to match. Upstream's source stays untouched in git. |
-| `scripts/fork-export-icons.ts`       | Draws the fork's icons (PNG/ICO) and DMG art over upstream's, at the same paths and sizes. The sync script re-runs it.                                             |
-| `scripts/lib/fork/offline.ts`        | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                               |
-| `scripts/fork-build-installers.ts`   | Writes the fork's `install.sh` / `install.ps1` from upstream's at release time (`not3`, `~/.not3`, the fork's releases).                                           |
-| `fork/runners.ts`                    | Moves every workflow job off Blacksmith onto GitHub-hosted runners (macOS jobs: `macos-26`). Sync re-runs it.                                                      |
-| `fork/removed-paths.txt`             | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
-| `fork/check.ts`                      | Guard: hook counts, key facts, removed paths, no upload hosts, no live upstream fetches. CI runs it (`.github/workflows/fork-guard.yml`).                          |
-| `fork/sync-upstream.sh`              | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
-| `.github/workflows/fork-release.yml` | Tag `v*` → desktop apps and CLI archives (macOS arm64, Linux and Windows arm64 + x64) → GitHub Release on the fork.                                                |
-| `fork/assets/`                       | The fork's own logo.                                                                                                                                               |
-| `apps/server/src/fork/`              | Fork-owned server code (the no-op analytics and npm release layers).                                                                                               |
+| Path                                       | What it is                                                                                                                                                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `scripts/lib/fork/brand.ts`                | The fork's name, link scheme, data folder and URLs, plus `rebrandText` / `rehomeText` / `rebrandDeep`. To rename the fork, edit this file.                         |
+| `scripts/lib/fork/vite-rebrand.ts`         | Build plugin for the web, desktop and server bundles: rewrites "T3 Code" and `~/.t3`, and re-keys translations to match. Upstream's source stays untouched in git. |
+| `scripts/fork-export-icons.ts`             | Draws the fork's icons (PNG/ICO) and DMG art over upstream's, at the same paths and sizes. The sync script re-runs it.                                             |
+| `scripts/lib/fork/offline.ts`              | Env keys for the hosted relay, Clerk and trace collectors. The build drops them all.                                                                               |
+| `scripts/fork-build-installers.ts`         | Writes the fork's `install.sh` / `install.ps1` from upstream's at release time (`not3`, `~/.not3`, the fork's releases).                                           |
+| `fork/runners.ts`                          | Moves every workflow job off Blacksmith onto GitHub-hosted runners (macOS jobs: `macos-26`). Sync re-runs it.                                                      |
+| `fork/removed-paths.txt`                   | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
+| `fork/check.ts`                            | Guard: hook counts, key facts, removed paths, no upload hosts, no live upstream fetches. CI runs it (`.github/workflows/fork-guard.yml`).                          |
+| `fork/sync-upstream.sh`                    | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
+| `.github/workflows/fork-release.yml`       | Tag `v*` → desktop apps and CLI archives (macOS arm64, Linux and Windows arm64 + x64) → GitHub Release on the fork.                                                |
+| `.github/workflows/fork-release-retry.yml` | Re-runs a Fork release's macOS build when GitHub cancelled it for lack of a runner (up to three times).                                                            |
+| `fork/assets/`                             | The fork's own logo.                                                                                                                                               |
+| `apps/server/src/fork/`                    | Fork-owned server code (the no-op analytics and npm release layers).                                                                                               |
 
 ## Hooks into upstream files
 
@@ -86,7 +87,8 @@ Every edit to an upstream file carries a `FORK(<kind>)` comment: `git grep -n 'F
   (`GITHUB_REPOSITORY`), so fork CI builds update from the fork.
 - Release links (update toasts, release notes, startup recovery, "Download" buttons) open the
   fork's GitHub releases: `desktopUpdate.logic.ts`, `DesktopStartupRecovery.ts`, `branding.ts`,
-  `bootError.ts`, all through `CLI_RELEASES_PAGE_URL`.
+  `bootError.ts`, all through `CLI_RELEASES_PAGE_URL` (the boot error page spells the URL out: it
+  runs before any shared chunk loads, so it cannot import it; the guard checks the copy).
 - `apps/web/src/index.css`: the stock theme's primary is the fork's purple (`#7e22ce` light,
   `#b27ae2` dark). Named themes keep their own colors.
 - Other projects' names: the "T3 Chat" theme is called "Blossom" (`packages/shared/src/themePalettes.ts`;
@@ -113,6 +115,14 @@ stay in the tree untouched, so translation updates merge cleanly.
 The fork uses only GitHub's infrastructure. Upstream's workflows ask for Blacksmith runners, which
 never pick up this repository's jobs; `fork/runners.ts` maps them to GitHub-hosted ones (Linux,
 Windows, and `macos-26` for macOS jobs).
+
+Job timeouts in `ci.yml` are raised for GitHub's smaller runners.
+
+A release the owner did not start (a tag push, dispatch or re-run by someone else) waits for
+approval in the `macos-self-hosted` environment, whose required reviewer is the owner. GitHub
+sometimes finds no `macos-26` runner and cancels the macOS build ("not acquired by Runner");
+`.github/workflows/fork-release-retry.yml` re-runs those jobs up to three times. It reacts only to
+that cancellation, not to build failures.
 
 ## Releasing
 
