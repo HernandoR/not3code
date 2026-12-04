@@ -16,6 +16,7 @@ mostly conflict-free, and when a conflict does happen it is small and easy to fi
 | `fork/runners.ts`                          | Moves every workflow job off Blacksmith onto GitHub-hosted runners (macOS jobs: `macos-26`). Sync re-runs it.                                                      |
 | `fork/removed-paths.txt`                   | Upstream paths the fork deletes (relay service, its deploy workflows).                                                                                             |
 | `fork/check.ts`                            | Guard: hook counts, key facts, removed paths, no upload hosts, no live upstream fetches. CI runs it (`.github/workflows/fork-guard.yml`).                          |
+| `fork/migration-ceiling.json`              | Highest database migration the Tauri client's Ferrum supports; the guard fails above it.                                                                           |
 | `fork/sync-upstream.sh`                    | Merge upstream and settle the expected conflicts automatically.                                                                                                    |
 | `.github/workflows/fork-release.yml`       | Tag `v*` → desktop apps and CLI archives (macOS arm64, Linux and Windows arm64 + x64) → GitHub Release on the fork.                                                |
 | `.github/workflows/fork-release-retry.yml` | Re-runs a Fork release's macOS build when GitHub cancelled it for lack of a runner (up to three times).                                                            |
@@ -150,6 +151,16 @@ changed after a clean merge, upstream rewrote that hunk: find it with `git grep 
 
 Merge, don't rebase: the fork's history stays a straight line of merges, so `git log --first-parent`
 shows exactly what the fork did.
+
+## Migration ceiling
+
+The fork shares `~/.not3` with the Tauri client, whose pinned Ferrum refuses a database migrated
+past the `database_migration` in its `ferrum.pin.toml`. `fork/migration-ceiling.json` holds that
+number, and `fork/check.ts` fails when the highest id in `apps/server/src/persistence/Migrations.ts`
+is above it (or when no id can be parsed). Tests: `node --test fork/migration-ceiling.test.ts`.
+
+To raise it: first bump the Ferrum pin in the Tauri client so it supports the new migration, then
+set `ceiling` to the client's new `database_migration`. Never raise it first to make the guard pass.
 
 ## Known gaps
 

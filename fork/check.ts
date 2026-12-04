@@ -5,6 +5,7 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
+import { checkMigrationCeiling } from "./migration-ceiling.ts";
 import { rewriteRunners, workflowFiles } from "./runners.ts";
 
 const ROOT = NodePath.resolve(import.meta.dirname, "..");
@@ -258,6 +259,14 @@ for (const file of workflowFiles()) {
     );
   }
 }
+
+// The Tauri client's Ferrum opens only databases up to its pinned migration.
+const { ceiling } = JSON.parse(read("fork/migration-ceiling.json")) as { ceiling: number };
+const migrationFailure = checkMigrationCeiling(
+  read("apps/server/src/persistence/Migrations.ts"),
+  ceiling,
+);
+if (migrationFailure !== null) failures.push(migrationFailure);
 
 if (failures.length > 0) {
   console.error(`fork/check: ${failures.length} problem(s)\n  ${failures.join("\n  ")}`);
