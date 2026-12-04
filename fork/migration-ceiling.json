@@ -1,0 +1,4 @@
+{
+  "ceiling": 119,
+  "source": "The Tauri client's ferrum.pin.toml database_migration; raise it only after the client bumps Ferrum."
+}
