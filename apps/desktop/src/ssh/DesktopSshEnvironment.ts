@@ -8,6 +8,7 @@ import * as NetService from "@t3tools/shared/Net";
 import * as SshAuth from "@t3tools/ssh/auth";
 import { resolveSshTarget } from "@t3tools/ssh/command";
 import { discoverSshHosts } from "@t3tools/ssh/config";
+import * as SshHostKey from "@t3tools/ssh/hostKey";
 import {
   SshCommandError,
   SshHostDiscoveryError,
@@ -175,12 +176,29 @@ const makePasswordPrompt = (
     prompts.request(request).pipe(Effect.mapError(toSshPasswordPromptError)),
 });
 
+// A prompt the user could not answer leaves the strict failure, which says what changed.
+const makeHostKeyPrompt = (
+  prompts: DesktopSshPasswordPrompts.DesktopSshPasswordPrompts["Service"],
+): SshHostKey.SshHostKeyPrompt["Service"] => ({
+  request: (request) =>
+    prompts.requestHostKeyTrust(request).pipe(
+      Effect.as(true),
+      Effect.catch((cause) =>
+        Effect.logInfo("desktop.ssh.hostKeyPrompt.declined", {
+          destination: request.destination,
+          cause,
+        }).pipe(Effect.as(false)),
+      ),
+    ),
+});
+
 /** @public */
 export const make = Effect.gen(function* () {
   const manager = yield* SshTunnel.SshEnvironmentManager;
   const prompts = yield* DesktopSshPasswordPrompts.DesktopSshPasswordPrompts;
   const runtimeContext = yield* Effect.context<DesktopSshEnvironmentRuntimeServices>();
   const passwordPrompt = SshAuth.SshPasswordPrompt.of(makePasswordPrompt(prompts));
+  const hostKeyPrompt = SshHostKey.SshHostKeyPrompt.of(makeHostKeyPrompt(prompts));
 
   return DesktopSshEnvironment.of({
     discoverHosts: Effect.fn("desktop.ssh.discoverHosts")(function* (input) {
@@ -194,6 +212,7 @@ export const make = Effect.gen(function* () {
         return yield* manager.ensureEnvironment(target, ensureOptions);
       },
       Effect.provideService(SshAuth.SshPasswordPrompt, passwordPrompt),
+      Effect.provideService(SshHostKey.SshHostKeyPrompt, hostKeyPrompt),
       Effect.provide(runtimeContext),
     ),
     disconnectEnvironment: Effect.fn("desktop.ssh.disconnectEnvironment")(

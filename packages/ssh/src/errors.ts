@@ -15,12 +15,24 @@ export class SshInvalidTargetError extends Schema.TaggedError<SshInvalidTargetEr
   },
 ) {}
 
+/** What ssh reported when a known host presented a different key. */
+export const SshHostKeyChange = Schema.Struct({
+  keyType: Schema.String,
+  /** The key the host sent now. */
+  fingerprint: Schema.String,
+  knownHostsFile: Schema.String,
+  /** The known_hosts name ssh looked up, such as `[host]:2222`. */
+  hostPattern: Schema.String,
+});
+export type SshHostKeyChange = typeof SshHostKeyChange.Type;
+
 export class SshCommandError extends Schema.TaggedError<SshCommandError>()("SshCommandError", {
   message: Schema.String,
   command: Schema.Array(Schema.String),
   exitCode: Schema.NullOr(Schema.Number),
   stderr: Schema.String,
   stdout: Schema.optional(Schema.String),
+  hostKeyChange: Schema.optional(SshHostKeyChange),
   cause: Schema.optional(Schema.Defect()),
 }) {}
 

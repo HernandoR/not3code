@@ -35,6 +35,7 @@ import { CLI_COMMAND_NAME, CLI_RELEASE_REPOSITORY } from "@t3tools/shared/cliRel
 import * as SshAuth from "./auth.ts";
 import { remoteStateKey } from "./command.ts";
 import { SshCommandError, SshPasswordPromptError, SshReadinessError } from "./errors.ts";
+import * as SshHostKey from "./hostKey.ts";
 import * as SshTunnel from "./tunnel.ts";
 
 const isSshCommandError = Schema.is(SshCommandError);
@@ -969,6 +970,106 @@ describe("ssh tunnel scripts", () => {
         assert.deepStrictEqual(tunnelPorts, ["53791", "53812"]);
       }).pipe(Effect.provide(layer), Effect.scoped);
     }),
+  );
+
+  const changedHostKeyStderr = [
+    "@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @",
+    "The fingerprint for the ED25519 key sent by the remote host is",
+    "SHA256:newKey.",
+    "Offending ED25519 key in /Users/me/.ssh/known_hosts:3",
+    "  remove with:",
+    "  ssh-keygen -f '/Users/me/.ssh/known_hosts' -R 'devbox'",
+    "Host key verification failed.",
+  ].join("\n");
+
+  it.effect.each([
+    { policy: "ask", trust: true, prompts: 1, keygen: true, launches: 2, connects: true },
+    { policy: "ask", trust: false, prompts: 1, keygen: false, launches: 1, connects: false },
+    { policy: "strict", trust: true, prompts: 0, keygen: false, launches: 1, connects: false },
+  ] as const)(
+    "a changed host key under the $policy policy, trusted: $trust",
+    ({ policy, trust, prompts, keygen, launches, connects }) =>
+      Effect.gen(function* () {
+        const commands: Array<ReadonlyArray<string>> = [];
+        const requests: Array<SshHostKey.SshHostKeyTrustRequest> = [];
+        const spawner = ChildProcessSpawner.make((command) => {
+          const args = commandArgs(command);
+          if (command._tag === "StandardCommand" && command.command === "ssh-keygen") {
+            commands.push(["ssh-keygen", ...args]);
+            return Effect.succeed(makeSuccessfulProcess(""));
+          }
+          if (args.includes("-G")) return Effect.succeed(makeSuccessfulProcess(""));
+          if (args.includes("-N")) return Effect.succeed(makeRunningProcess(() => undefined));
+          commands.push(args);
+          return Effect.succeed(
+            args.includes("StrictHostKeyChecking=accept-new")
+              ? makeSuccessfulProcess('{"remotePort":3773}\n')
+              : {
+                  ...makeSuccessfulProcess(""),
+                  exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(255)),
+                  stderr: Stream.make(new TextEncoder().encode(changedHostKeyStderr)),
+                },
+          );
+        });
+        const layer = Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Layer.succeed(HttpClient.HttpClient, testHttpClient),
+          Layer.succeed(NetService.NetService, testNetService),
+          SshAuth.SshPasswordPrompt.disabledLayer,
+          Layer.succeed(
+            SshHostKey.SshHostKeyPrompt,
+            SshHostKey.SshHostKeyPrompt.of({
+              request: (request) =>
+                Effect.sync(() => requests.push(request)).pipe(Effect.as(trust)),
+            }),
+          ),
+          SshTunnel.SshEnvironmentManager.layer({ resolveCliRunner: Effect.succeed(ARCHIVE) }),
+        );
+        yield* Effect.gen(function* () {
+          const manager = yield* SshTunnel.SshEnvironmentManager;
+          const result = yield* Effect.result(
+            manager.ensureEnvironment({
+              alias: "devbox",
+              hostname: "devbox",
+              username: null,
+              port: null,
+              hostKeyPolicy: policy,
+            }),
+          );
+          assert.equal(requests.length, prompts);
+          if (prompts > 0) {
+            assert.deepInclude(requests[0], {
+              destination: "devbox",
+              keyType: "ED25519",
+              fingerprint: "SHA256:newKey",
+              knownHostsFile: "/Users/me/.ssh/known_hosts",
+            });
+          }
+          const keygenCommands = commands.filter((args) => args[0] === "ssh-keygen");
+          assert.deepStrictEqual(
+            keygenCommands,
+            keygen ? [["ssh-keygen", "-f", "/Users/me/.ssh/known_hosts", "-R", "devbox"]] : [],
+          );
+          const launchCommands = commands.filter((args) => args[0] !== "ssh-keygen");
+          assert.equal(launchCommands.length, launches);
+          assert.isFalse(launchCommands[0]!.includes("StrictHostKeyChecking=accept-new"));
+          if (connects) {
+            assert.isTrue(Result.isSuccess(result));
+            assert.isTrue(
+              commands.indexOf(keygenCommands[0]!) < commands.indexOf(launchCommands[1]!),
+            );
+            if (Result.isSuccess(result)) assert.equal(result.success.target.hostKeyPolicy, "ask");
+          } else {
+            assert.isTrue(Result.isFailure(result));
+            if (Result.isFailure(result)) {
+              assert.instanceOf(result.failure, SshCommandError);
+              assert.include(result.failure.message, "has changed");
+            }
+          }
+        }).pipe(Effect.provide(layer), Effect.scoped);
+      }),
   );
 
   it.effect("fails with a readiness error when ssh never connects", () =>

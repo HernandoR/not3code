@@ -9,6 +9,8 @@ import type * as Electron from "electron";
 
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import {
+  SSH_HOST_KEY_PROMPT_CHANNEL,
+  SSH_HOST_KEY_PROMPT_SETTLED_CHANNEL,
   SSH_PASSWORD_PROMPT_CHANNEL,
   SSH_PASSWORD_PROMPT_SETTLED_CHANNEL,
 } from "../ipc/channels.ts";
@@ -186,6 +188,49 @@ describe("DesktopSshPasswordPrompts", () => {
         assert.deepEqual(
           testWindow.sentMessages
             .filter((message) => message.channel === SSH_PASSWORD_PROMPT_SETTLED_CHANNEL)
+            .map((message) => message.args),
+          [[request.requestId]],
+        );
+      }).pipe(Effect.provide(layer(testWindow.window)));
+    },
+  );
+
+  it.effect.each([true, false])(
+    "asks on its own channel whether to trust a changed host key (trust: %s)",
+    (trust) => {
+      const testWindow = makeTestWindow();
+
+      return Effect.gen(function* () {
+        const prompts = yield* DesktopSshPasswordPrompts.DesktopSshPasswordPrompts;
+        const fiber = yield* prompts
+          .requestHostKeyTrust({
+            destination: "devbox",
+            keyType: "ED25519",
+            fingerprint: "SHA256:newKey",
+            knownHostsFile: "/Users/me/.ssh/known_hosts",
+            hostPattern: "devbox",
+          })
+          .pipe(Effect.exit, Effect.forkScoped);
+
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+        const sent = testWindow.sentMessages[0];
+        assert.ok(sent);
+        assert.equal(sent.channel, SSH_HOST_KEY_PROMPT_CHANNEL);
+        const request = sent.args[0] as { readonly requestId: string };
+        assert.deepInclude(sent.args[0], {
+          destination: "devbox",
+          keyType: "ED25519",
+          fingerprint: "SHA256:newKey",
+          knownHostsFile: "/Users/me/.ssh/known_hosts",
+        });
+
+        yield* prompts.resolveHostKeyTrust({ requestId: request.requestId, trust });
+        const exit = yield* Fiber.join(fiber);
+        assert.equal(exit._tag, trust ? "Success" : "Failure");
+        assert.deepEqual(
+          testWindow.sentMessages
+            .filter((message) => message.channel === SSH_HOST_KEY_PROMPT_SETTLED_CHANNEL)
             .map((message) => message.args),
           [[request.requestId]],
         );

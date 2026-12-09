@@ -35,6 +35,7 @@ import { HttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as SshAuth from "./auth.ts";
+import { retryTrustingChangedHostKey } from "./hostKey.ts";
 import {
   baseSshArgs,
   buildSshHostSpecEffect,
@@ -1257,7 +1258,7 @@ const remoteLoginShellArgs = (args = "") => [
 export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemoteServer")(
   function* (
     target: DesktopSshEnvironmentTarget,
-    input?: SshAuth.SshAuthOptions,
+    input?: SshAuth.SshAuthOptions & { readonly acceptNewHostKey?: boolean },
     runner?: RemoteT3RunnerOptions,
     launcherId?: string | null,
   ): Effect.fn.Return<
@@ -1282,6 +1283,7 @@ export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemo
       ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
       ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
       ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
+      ...(input?.acceptNewHostKey ? { acceptNewHostKey: true } : {}),
     });
     if (!getLastNonEmptyOutputLine(result.stdout)) {
       return yield* new SshLaunchError({
@@ -1982,11 +1984,21 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
       key: input.key,
     });
     const launcherId = yield* resolveLauncherId;
+    // The launch is the first command that signs in, so it is where a changed host key shows.
     const remoteLaunch = yield* runWithSshAuth({
       key: input.key,
       target: input.resolvedTarget,
       operation: (authOptions) =>
-        launchOrReuseRemoteServer(input.resolvedTarget, authOptions, input.runner, launcherId),
+        retryTrustingChangedHostKey({
+          target: input.resolvedTarget,
+          attempt: (acceptNewHostKey) =>
+            launchOrReuseRemoteServer(
+              input.resolvedTarget,
+              { ...authOptions, acceptNewHostKey },
+              input.runner,
+              launcherId,
+            ),
+        }),
     });
     const remotePort = remoteLaunch.remotePort;
     yield* Effect.logDebug("ssh.environment.remotePort.ready", {
@@ -2206,10 +2218,13 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
       issuePairingToken: requestOptions?.issuePairingToken === true,
     });
     const baseResolved = yield* resolveSshTarget(target.alias || target.hostname);
+    const hostKeyPolicy =
+      target.hostKeyPolicy === undefined ? {} : { hostKeyPolicy: target.hostKeyPolicy };
     const resolvedTarget: DesktopSshEnvironmentTarget = {
       ...baseResolved,
       ...(target.username !== null ? { username: target.username } : {}),
       ...(target.port !== null ? { port: target.port } : {}),
+      ...hostKeyPolicy,
     };
     const key = targetConnectionKey(resolvedTarget);
     yield* Effect.logDebug("ssh.environment.target.resolved", {
@@ -2246,9 +2261,11 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
           remoteServerKind: entry.remoteServerKind,
           issuedPairingToken: pairingToken !== null,
         });
+        const { hostKeyPolicy: _entryPolicy, ...entryTarget } = entry.target;
         return {
           // Callers save this target; a port ssh -G resolved would pin the alias's current Port.
-          target: { ...entry.target, port: target.port },
+          // A reused tunnel may predate a policy change, so the caller's policy wins.
+          target: { ...entryTarget, port: target.port, ...hostKeyPolicy },
           httpBaseUrl: entry.httpBaseUrl,
           wsBaseUrl: entry.wsBaseUrl,
           pairingToken,

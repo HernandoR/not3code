@@ -1,6 +1,11 @@
-import type { DesktopSshPasswordPromptRequest } from "@t3tools/contracts";
-import { DesktopSshPasswordPromptResolutionInputSchema } from "@t3tools/contracts";
+import type {
+  DesktopSshHostKeyPromptRequest,
+  DesktopSshHostKeyPromptResolutionInputSchema,
+  DesktopSshPasswordPromptRequest,
+  DesktopSshPasswordPromptResolutionInputSchema,
+} from "@t3tools/contracts";
 import type { SshPasswordRequest } from "@t3tools/ssh/auth";
+import type { SshHostKeyTrustRequest } from "@t3tools/ssh/hostKey";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -14,6 +19,8 @@ import * as Schema from "effect/Schema";
 
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import {
+  SSH_HOST_KEY_PROMPT_CHANNEL,
+  SSH_HOST_KEY_PROMPT_SETTLED_CHANNEL,
   SSH_PASSWORD_PROMPT_CHANNEL,
   SSH_PASSWORD_PROMPT_SETTLED_CHANNEL,
 } from "../ipc/channels.ts";
@@ -22,6 +29,8 @@ const DEFAULT_SSH_PASSWORD_PROMPT_TIMEOUT_MS = 3 * 60 * 1000;
 
 type DesktopSshPasswordPromptResolutionInput =
   typeof DesktopSshPasswordPromptResolutionInputSchema.Type;
+type DesktopSshHostKeyPromptResolutionInput =
+  typeof DesktopSshHostKeyPromptResolutionInputSchema.Type;
 
 const DesktopSshPromptWindowAvailabilityStage = Schema.Literals([
   "before-request",
@@ -189,27 +198,34 @@ export class DesktopSshPasswordPrompts extends Context.Service<
     readonly resolve: (
       input: DesktopSshPasswordPromptResolutionInput,
     ) => Effect.Effect<void, DesktopSshPasswordPromptResolveError>;
+    /** Succeeds only when the user trusts the changed host key. */
+    readonly requestHostKeyTrust: (
+      request: SshHostKeyTrustRequest,
+    ) => Effect.Effect<void, DesktopSshPasswordPromptRequestError>;
+    readonly resolveHostKeyTrust: (
+      input: DesktopSshHostKeyPromptResolutionInput,
+    ) => Effect.Effect<void, DesktopSshPasswordPromptResolveError>;
   }
 >()("@t3tools/desktop/ssh/DesktopSshPasswordPrompts") {}
 
-interface PendingSshPasswordPrompt {
+interface PendingSshPrompt<Answer> {
   readonly requestId: string;
   readonly destination: string;
-  readonly deferred: Deferred.Deferred<string, DesktopSshPasswordPromptRequestError>;
+  readonly deferred: Deferred.Deferred<Answer, DesktopSshPasswordPromptRequestError>;
 }
 
 export interface DesktopSshPasswordPromptsOptions {
   readonly passwordPromptTimeoutMs?: number;
 }
 
-const removePending = (
-  pendingRef: Ref.Ref<Map<string, PendingSshPasswordPrompt>>,
+const removePending = <Answer>(
+  pendingRef: Ref.Ref<Map<string, PendingSshPrompt<Answer>>>,
   requestId: string,
 ) =>
   Ref.modify(pendingRef, (pending) => {
     const entry = pending.get(requestId);
     if (entry === undefined) {
-      return [Option.none<PendingSshPasswordPrompt>(), pending] as const;
+      return [Option.none<PendingSshPrompt<Answer>>(), pending] as const;
     }
 
     const nextPending = new Map(pending);
@@ -217,20 +233,30 @@ const removePending = (
     return [Option.some(entry), nextPending] as const;
   });
 
-const failPending = (
-  pending: PendingSshPasswordPrompt,
+const failPending = <Answer>(
+  pending: PendingSshPrompt<Answer>,
   error: DesktopSshPasswordPromptRequestError,
 ) => Deferred.fail(pending.deferred, error).pipe(Effect.asVoid);
 
-/** @public */
-export const make = Effect.fn("desktop.sshPasswordPrompts.make")(function* (
-  options: DesktopSshPasswordPromptsOptions = {},
-) {
+// One renderer round trip: the window shows `Request` on `requestChannel` and answers by
+// request id; `settledChannel` tells it the prompt ended, however it ended.
+const makePromptChannel = Effect.fn("desktop.sshPasswordPrompts.makeChannel")(function* <
+  Input extends { readonly destination: string },
+  Answer,
+  Request,
+  Resolution extends { readonly requestId: string },
+>(options: {
+  readonly requestChannel: string;
+  readonly settledChannel: string;
+  readonly timeoutMs: number;
+  readonly toRequest: (input: Input, requestId: string, expiresAt: string) => Request;
+  /** `null` cancels the prompt. */
+  readonly answerOf: (resolution: Resolution) => Answer | null;
+}) {
   const electronWindow = yield* ElectronWindow.ElectronWindow;
   const random = yield* SecureRandom.SecureRandom;
-  const pendingRef = yield* Ref.make(new Map<string, PendingSshPasswordPrompt>());
-  const passwordPromptTimeoutMs =
-    options.passwordPromptTimeoutMs ?? DEFAULT_SSH_PASSWORD_PROMPT_TIMEOUT_MS;
+  const pendingRef = yield* Ref.make(new Map<string, PendingSshPrompt<Answer>>());
+  const { timeoutMs } = options;
 
   const cancelPending = () =>
     Ref.getAndSet(pendingRef, new Map()).pipe(
@@ -253,12 +279,14 @@ export const make = Effect.fn("desktop.sshPasswordPrompts.make")(function* (
 
   yield* Effect.addFinalizer(() => cancelPending().pipe(Effect.ignore));
 
-  const resolve: DesktopSshPasswordPrompts["Service"]["resolve"] = Effect.fn(
-    "desktop.sshPasswordPrompts.resolve",
-  )(function* (input) {
-    const requestId = input.requestId.trim();
+  const resolve = Effect.fn("desktop.sshPasswordPrompts.resolve")(function* (
+    resolution: Resolution,
+  ): Effect.fn.Return<void, DesktopSshPasswordPromptResolveError> {
+    const requestId = resolution.requestId.trim();
     if (requestId.length === 0) {
-      return yield* new DesktopSshPromptInvalidRequestIdError({ requestId: input.requestId });
+      return yield* new DesktopSshPromptInvalidRequestIdError({
+        requestId: resolution.requestId,
+      });
     }
 
     const pending = yield* removePending(pendingRef, requestId);
@@ -267,7 +295,8 @@ export const make = Effect.fn("desktop.sshPasswordPrompts.make")(function* (
     }
 
     const entry = pending.value;
-    if (input.password === null) {
+    const answer = options.answerOf(resolution);
+    if (answer === null) {
       yield* failPending(
         entry,
         new DesktopSshPromptCancelledError({
@@ -278,12 +307,12 @@ export const make = Effect.fn("desktop.sshPasswordPrompts.make")(function* (
       return;
     }
 
-    yield* Deferred.succeed(entry.deferred, input.password).pipe(Effect.asVoid);
+    yield* Deferred.succeed(entry.deferred, answer).pipe(Effect.asVoid);
   });
 
-  const request: DesktopSshPasswordPrompts["Service"]["request"] = Effect.fn(
-    "desktop.sshPasswordPrompts.request",
-  )(function* (input) {
+  const request = Effect.fn("desktop.sshPasswordPrompts.request")(function* (
+    input: Input,
+  ): Effect.fn.Return<Answer, DesktopSshPasswordPromptRequestError> {
     const window = yield* electronWindow.main;
     if (Option.isNone(window)) {
       return yield* new DesktopSshPromptWindowUnavailableError({
@@ -321,18 +350,10 @@ export const make = Effect.fn("desktop.sshPasswordPrompts.make")(function* (
       ),
     );
     const now = yield* DateTime.now;
-    const expiresAt = DateTime.formatIso(
-      DateTime.add(now, { milliseconds: passwordPromptTimeoutMs }),
-    );
-    const promptRequest: DesktopSshPasswordPromptRequest = {
-      requestId,
-      destination: input.destination,
-      username: input.username,
-      prompt: input.prompt,
-      expiresAt,
-    };
-    const deferred = yield* Deferred.make<string, DesktopSshPasswordPromptRequestError>();
-    const pending: PendingSshPasswordPrompt = {
+    const expiresAt = DateTime.formatIso(DateTime.add(now, { milliseconds: timeoutMs }));
+    const promptRequest = options.toRequest(input, requestId, expiresAt);
+    const deferred = yield* Deferred.make<Answer, DesktopSshPasswordPromptRequestError>();
+    const pending: PendingSshPrompt<Answer> = {
       requestId,
       destination: input.destination,
       deferred,
@@ -378,7 +399,7 @@ export const make = Effect.fn("desktop.sshPasswordPrompts.make")(function* (
     // However the request ends, the window drops its prompt, so no ended prompt stays on screen.
     const notifySettled = runPresentationOperation("send-prompt-settled", () => {
       if (!window.value.isDestroyed()) {
-        window.value.webContents.send(SSH_PASSWORD_PROMPT_SETTLED_CHANNEL, requestId);
+        window.value.webContents.send(options.settledChannel, requestId);
       }
     }).pipe(Effect.ignore);
     const cleanup = runPresentationOperation("remove-window-close-listener", () => {
@@ -392,7 +413,7 @@ export const make = Effect.fn("desktop.sshPasswordPrompts.make")(function* (
       Effect.asVoid,
     );
     const waitForPassword = Deferred.await(deferred).pipe(
-      Effect.timeoutOption(Duration.millis(passwordPromptTimeoutMs)),
+      Effect.timeoutOption(Duration.millis(timeoutMs)),
       Effect.flatMap(
         Option.match({
           onNone: () =>
@@ -438,7 +459,7 @@ export const make = Effect.fn("desktop.sshPasswordPrompts.make")(function* (
       );
       return yield* Effect.gen(function* () {
         yield* runPresentationOperation("send-prompt-request", () =>
-          window.value.webContents.send(SSH_PASSWORD_PROMPT_CHANNEL, promptRequest),
+          window.value.webContents.send(options.requestChannel, promptRequest),
         );
         yield* Effect.yieldNow;
         const unavailableAfterSend = yield* runPresentationOperation(
@@ -475,9 +496,57 @@ export const make = Effect.fn("desktop.sshPasswordPrompts.make")(function* (
     }).pipe(Effect.ensuring(cleanup));
   });
 
+  return { request, resolve };
+});
+
+/** @public */
+export const make = Effect.fn("desktop.sshPasswordPrompts.make")(function* (
+  options: DesktopSshPasswordPromptsOptions = {},
+) {
+  const timeoutMs = options.passwordPromptTimeoutMs ?? DEFAULT_SSH_PASSWORD_PROMPT_TIMEOUT_MS;
+  const password = yield* makePromptChannel<
+    SshPasswordRequest,
+    string,
+    DesktopSshPasswordPromptRequest,
+    DesktopSshPasswordPromptResolutionInput
+  >({
+    requestChannel: SSH_PASSWORD_PROMPT_CHANNEL,
+    settledChannel: SSH_PASSWORD_PROMPT_SETTLED_CHANNEL,
+    timeoutMs,
+    toRequest: (input, requestId, expiresAt) => ({
+      requestId,
+      destination: input.destination,
+      username: input.username,
+      prompt: input.prompt,
+      expiresAt,
+    }),
+    answerOf: (resolution) => resolution.password,
+  });
+  const hostKey = yield* makePromptChannel<
+    SshHostKeyTrustRequest,
+    void,
+    DesktopSshHostKeyPromptRequest,
+    DesktopSshHostKeyPromptResolutionInput
+  >({
+    requestChannel: SSH_HOST_KEY_PROMPT_CHANNEL,
+    settledChannel: SSH_HOST_KEY_PROMPT_SETTLED_CHANNEL,
+    timeoutMs,
+    toRequest: (input, requestId, expiresAt) => ({
+      requestId,
+      destination: input.destination,
+      keyType: input.keyType,
+      fingerprint: input.fingerprint,
+      knownHostsFile: input.knownHostsFile,
+      expiresAt,
+    }),
+    answerOf: (resolution) => (resolution.trust ? undefined : null),
+  });
+
   return DesktopSshPasswordPrompts.of({
-    request,
-    resolve,
+    request: password.request,
+    resolve: password.resolve,
+    requestHostKeyTrust: hostKey.request,
+    resolveHostKeyTrust: hostKey.resolve,
   });
 });
 
