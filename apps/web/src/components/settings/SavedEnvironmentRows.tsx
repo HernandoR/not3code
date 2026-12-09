@@ -4,6 +4,7 @@ import {
   ChevronRightIcon,
   ChevronsLeftRightEllipsisIcon,
   EllipsisIcon,
+  KeyRoundIcon,
   RouteIcon,
 } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
@@ -39,7 +40,18 @@ import {
 } from "./ConnectionDiagnosisDetails";
 import { usePreparedConnection } from "~/state/session";
 import { EnvironmentRow, environmentTransportLabel } from "./EnvironmentRow";
-import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
+import {
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -63,6 +75,7 @@ import { type EnvironmentPresentation, useRelayEnvironmentDiscovery } from "~/st
 import { APP_VERSION } from "~/branding";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { updateSshHostKeyPolicy } from "~/connection/onboarding";
 import { useUpdateEnvironmentSettings } from "~/hooks/useSettings";
 import { serverEnvironment } from "~/state/server";
 import {
@@ -233,6 +246,17 @@ export function SavedBackendListRow({
       (lastDescriptor === undefined ? null : { environment: lastDescriptor }),
   );
   const routeCount = connectionRoutes(environment.entry).length;
+  const sshHostKeyPolicy =
+    connectionRoutes(environment.entry).flatMap((route) => {
+      const profile = Option.getOrNull(route.profile);
+      return profile?._tag === "SshConnectionProfile"
+        ? [profile.target.hostKeyPolicy ?? "strict"]
+        : [];
+    })[0] ?? null;
+  const setSshHostKeyPolicy = useAtomCommand(
+    updateSshHostKeyPolicy,
+    "Change the SSH host key policy",
+  );
   const subtitleText = [
     environmentTransportLabel(environment, connectedTarget, messages),
     // The headline below names the failure in full.
@@ -455,6 +479,31 @@ export function SavedBackendListRow({
             <RouteIcon />
             {routesOpen ? gt("Hide routes") : gt("Routes")}
           </MenuItem>
+          {sshHostKeyPolicy !== null ? (
+            <MenuSub>
+              <MenuSubTrigger>
+                <KeyRoundIcon />
+                <T>SSH host key</T>
+              </MenuSubTrigger>
+              <MenuSubPopup>
+                <MenuRadioGroup
+                  value={sshHostKeyPolicy}
+                  onValueChange={(value) => {
+                    if (value === "strict" || value === "ask") {
+                      void setSshHostKeyPolicy({ environmentId, hostKeyPolicy: value });
+                    }
+                  }}
+                >
+                  <MenuRadioItem value="strict" closeOnClick>
+                    {gt("Exact match")}
+                  </MenuRadioItem>
+                  <MenuRadioItem value="ask" closeOnClick>
+                    {gt("Ask when it changes")}
+                  </MenuRadioItem>
+                </MenuRadioGroup>
+              </MenuSubPopup>
+            </MenuSub>
+          ) : null}
           {mcpUrl ? (
             <MenuItem onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
               <T>Copy MCP URL</T>

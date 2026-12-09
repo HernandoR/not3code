@@ -12,7 +12,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { buildSshChildEnvironment, type SshAuthOptions } from "./auth.ts";
-import { SshCommandError, SshInvalidTargetError } from "./errors.ts";
+import { SshCommandError, type SshHostKeyChange, SshInvalidTargetError } from "./errors.ts";
 
 const DEFAULT_SSH_COMMAND_TIMEOUT_MS = 60_000;
 const MAX_SSH_ERROR_OUTPUT_LENGTH = 4_000;
@@ -41,6 +41,8 @@ export interface RunSshCommandOptions extends SshAuthOptions {
   readonly timeoutMs?: number;
   /** Keep the end of long failed-command stdout, where the final cause usually is. */
   readonly keepErrorOutputTail?: boolean;
+  /** Records the host's key when known_hosts has none, after the user trusted a changed key. */
+  readonly acceptNewHostKey?: boolean;
 }
 
 function parseSshConfigOutput(stdout: string): Map<string, string> {
@@ -211,6 +213,23 @@ function hostKeyVerificationMessage(input: {
   return `${guidance}\n\n${stderr.trim()}`;
 }
 
+// The "Add correct host key in" line is cut short by OpenSSH, so the file comes from "Offending".
+export function parseSshHostKeyChange(stderr: string): SshHostKeyChange | null {
+  if (!stderr.includes("REMOTE HOST IDENTIFICATION HAS CHANGED")) return null;
+  const sent = /The fingerprint for the (\S+) key sent by the remote host is\s*\n\s*(\S+)/u.exec(
+    stderr,
+  );
+  const offending = /^Offending \S+ key in (.+):\d+\s*$/mu.exec(stderr);
+  const removal = /^\s*ssh-keygen .* -R (['"])(.+)\1\s*$/mu.exec(stderr);
+  if (!sent?.[1] || !sent[2] || !offending?.[1] || !removal?.[2]) return null;
+  return {
+    keyType: sent[1],
+    fingerprint: sent[2].replace(/\.$/u, ""),
+    knownHostsFile: offending[1],
+    hostPattern: removal[2],
+  };
+}
+
 function normalizeSshErrorMessage(input: {
   readonly stdout?: string;
   readonly stderr: string;
@@ -273,6 +292,7 @@ const runSshCommandInScope = Effect.fn("ssh/command.runSshCommand.inScope")(func
     "ServerAliveInterval=15",
     "-o",
     "ServerAliveCountMax=3",
+    ...(input.acceptNewHostKey ? ["-o", "StrictHostKeyChecking=accept-new"] : []),
     ...(input.preHostArgs ?? []),
     "--",
     hostSpec,
@@ -346,11 +366,13 @@ const runSshCommandInScope = Effect.fn("ssh/command.runSshCommand.inScope")(func
       stdout: diagnosticStdout,
       stderr,
     });
+    const hostKeyChange = parseSshHostKeyChange(stderr);
     return yield* new SshCommandError({
       command: ["ssh", ...args],
       exitCode,
       stdout: diagnosticStdout,
       stderr,
+      ...(hostKeyChange === null ? {} : { hostKeyChange }),
       message:
         hostKeyVerificationMessage({
           target,

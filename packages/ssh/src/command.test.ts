@@ -12,7 +12,13 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { baseSshArgs, parseSshResolveOutput, remoteStateKey, runSshCommand } from "./command.ts";
+import {
+  baseSshArgs,
+  parseSshHostKeyChange,
+  parseSshResolveOutput,
+  remoteStateKey,
+  runSshCommand,
+} from "./command.ts";
 import { SshCommandError } from "./errors.ts";
 
 const encoder = new TextEncoder();
@@ -348,5 +354,35 @@ describe("ssh command", () => {
         ),
       ),
     );
+  });
+
+  // OpenSSH 9.6 output; it cuts the "Add correct host key in" path short.
+  const openSshChangedKeyStderr = [
+    "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@",
+    "@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @",
+    "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@",
+    "IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!",
+    "Someone could be eavesdropping on you right now (man-in-the-middle attack)!",
+    "It is also possible that a host key has just been changed.",
+    "The fingerprint for the ED25519 key sent by the remote host is",
+    "SHA256:RiMPp5GHmE8CcnuvA8bUB0YsEgnl+3wZC2OopciCfhs.",
+    "Please contact your system administrator.",
+    "Add correct host key in /Users/me/.ssh/kno to get rid of this message.",
+    "Offending ED25519 key in /Users/me/.ssh/known_hosts:1",
+    "  remove with:",
+    "  ssh-keygen -f '/Users/me/.ssh/known_hosts' -R '[127.0.0.1]:22999'",
+    "Host key for [127.0.0.1]:22999 has changed and you have requested strict checking.",
+    "Host key verification failed.",
+  ].join("\n");
+
+  it("reads the new key, its known_hosts file and host name from a changed-key failure", () => {
+    assert.deepStrictEqual(parseSshHostKeyChange(openSshChangedKeyStderr), {
+      keyType: "ED25519",
+      fingerprint: "SHA256:RiMPp5GHmE8CcnuvA8bUB0YsEgnl+3wZC2OopciCfhs",
+      knownHostsFile: "/Users/me/.ssh/known_hosts",
+      hostPattern: "[127.0.0.1]:22999",
+    });
+    assert.isNull(parseSshHostKeyChange("Host key verification failed.\n"));
+    assert.isNull(parseSshHostKeyChange(changedKeyStderr));
   });
 });
